@@ -12,20 +12,68 @@ El contenido de los datos es responsabilidad de DEIS, incluidos sus errores, omi
 
 Este es un proyecto independiente, sin relación con DEIS ni con el Ministerio de Salud.
 
-## Contenido
+## Funcionamiento del versionado
 
-| Ruta | Contenido |
+DEIS publica una sola página, que reemplaza cada vez que actualiza los datos. La base completa viene dentro de esa página. Este repositorio la descarga cada tres horas y guarda en Git cada estado distinto.
+
+En la carpeta `datos` se ve un solo HTML, el más reciente. Las versiones anteriores están en el historial de Git, y cada una se recupera completa por su etiqueta. Git almacena solo las diferencias entre ellas, por lo que el repositorio crece poco.
+
+### Identificación de una versión
+
+Cada versión tiene un nombre formado por dos partes, por ejemplo `2026-12-29_f33382fc`:
+
+- `2026-12-29` es la fecha de actualización que declara la página.
+- `f33382fc` es la huella, un código calculado a partir de los datos. Si cambia un solo valor, cambia la huella.
+
+La huella es necesaria porque DEIS puede corregir los datos sin modificar la fecha.
+
+### Proceso de cada revisión
+
+1. GitHub Actions descarga la página.
+2. Se leen los datos y se comprueba que los totales coincidan con los que declara DEIS.
+3. Se calcula la huella y se compara con la última registrada.
+4. Se actúa según el resultado:
+
+| Situación | Acción |
 | --- | --- |
-| `datos/pagina.html` | Última página descargada, que incluye la base, las notas y el diccionario de DEIS |
-| `datos/versiones.csv` | Lista de versiones, con fecha declarada, huella, SHA-256 del HTML y totales |
-| `R/agua_deis.R` | Funciones de lectura, registro y comparación |
-| `scripts/actualizar.sh` | Descarga y registro, que GitHub Actions ejecuta cada tres horas |
+| La página es idéntica | Ninguna |
+| Cambió la página y los datos son los mismos | Se guarda el HTML, sin crear una versión |
+| Cambiaron los datos | Se guarda el HTML, se crea una versión y se registran sus cambios |
+| La página no se puede leer o los totales no coinciden | Se guarda el HTML y el proceso termina con error, para revisarlo |
 
-Cada versión tiene una etiqueta de Git con su fecha y su huella, por ejemplo `2026-12-29_f33382fc`. La huella identifica el contenido de la base. Dos páginas con la misma huella tienen los mismos datos, aunque haya cambiado su diseño.
+### Registro de versiones
 
-## Lectura de una versión
+`datos/versiones.csv` tiene una fila por versión, con su nombre, fecha, huella, SHA-256 del HTML, Excel de origen y cantidad de resultados, muestras y puntos.
 
-Las funciones se usan desde una copia local del repositorio y requieren los paquetes `data.table` y `jsonlite`.
+### Registro de cambios
+
+`datos/cambios.csv` acumula las diferencias entre cada versión y la anterior. La primera versión no tiene con qué compararse, de modo que el archivo parte vacío. Este es un ejemplo ficticio de su contenido, con algunas columnas:
+
+| version | tipo | muestra_id | parametro | campo | antes | ahora |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2027-01-05_a1b2c3d4 | agregado | RM-M100 | Cobre | resultado | | <0.01 |
+| 2027-01-05_a1b2c3d4 | retirado | RM-M004 | pH | resultado | 7.2 | |
+| 2027-01-05_a1b2c3d4 | modificado | RM-M001 | pH | valor | 6.53 | 6.35 |
+
+- Un resultado agregado o retirado ocupa una fila. Si está bajo o sobre el límite, se escribe con `<` o `>`.
+- Un resultado modificado ocupa una fila por cada campo que cambió.
+- Una actualización con más de 100.000 cambios se resume en una fila de tipo `masivo`. El detalle se obtiene con `comparar_versiones()`.
+
+### Límites
+
+- Si DEIS publica dos cambios entre una revisión y la siguiente, solo se registra el último.
+- El registro comienza el 29-12-2026. Las publicaciones anteriores no están disponibles.
+- Los cambios se detectan por `muestra_id`. Si DEIS renumerara las muestras, aparecerían como modificadas sin haber cambiado. `comparar_versiones()` advierte cuando hay muestras que cambiaron de punto o fecha.
+
+## Uso de las versiones
+
+Las funciones se usan desde una copia local del repositorio y requieren los paquetes `data.table` y `jsonlite`. Para traer las versiones nuevas:
+
+```bash
+git pull --tags
+```
+
+### Lectura
 
 ```r
 source("R/agua_deis.R")
@@ -33,13 +81,17 @@ actual <- leer_version("datos/pagina.html")
 anterior <- leer_version("2026-12-29_f33382fc")
 ```
 
-La página original de una versión también se puede extraer con Git:
+Para que un análisis sea reproducible conviene leer los datos por el nombre de la versión y citarlo en los resultados.
+
+La página original también se puede extraer con Git:
 
 ```bash
 git show 2026-12-29_f33382fc:datos/pagina.html > pagina.html
 ```
 
-## Comparación de versiones
+### Comparación
+
+Dos versiones cualesquiera se pueden comparar, aunque no sean consecutivas:
 
 ```r
 cambios <- comparar_versiones("2026-12-29_f33382fc", "datos/pagina.html")
@@ -48,11 +100,23 @@ cambios$retiradas
 cambios$modificadas
 ```
 
-Las funciones también aceptan el CSV descargado desde la página de DEIS, lo que permite saber a qué versión corresponde:
+### Identificación de un CSV descargado
+
+El CSV de la página de DEIS no indica a qué versión corresponde. Su huella permite buscarlo en `datos/versiones.csv`:
 
 ```r
 calcular_huella(leer_version("Vigilancia_calidad_agua_base_completa.csv"))
 ```
+
+## Contenido
+
+| Ruta | Contenido |
+| --- | --- |
+| `datos/pagina.html` | Última página descargada, con la base, las notas y el diccionario de DEIS |
+| `datos/versiones.csv` | Registro de versiones |
+| `datos/cambios.csv` | Registro de cambios |
+| `R/agua_deis.R` | Funciones de lectura, registro y comparación |
+| `scripts/actualizar.sh` | Descarga y registro |
 
 ## Uso de los datos
 

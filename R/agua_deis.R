@@ -111,16 +111,34 @@ calcular_huella <- function(datos) {
   substr(tools::md5sum(temporal), 1, 8)[[1]]
 }
 
-# Agrega una fila al registro si la huella difiere de la última. Git conserva el HTML.
+# Agrega una fila al registro si la huella difiere de la última, y escribe en cambios.csv
+# las diferencias con la versión anterior. Git conserva el HTML.
 guardar_version <- function(ruta = "datos/pagina.html", registro = "datos/versiones.csv") {
   version <- leer_html(ruta)
   huella <- calcular_huella(version$datos)
-  if (file.exists(registro) && tail(fread(registro)$huella, 1) == huella) {
-    message("Sin cambios: la huella ", huella, " ya es la última registrada.")
-    return(invisible(NULL))
+  etiqueta <- paste0(version$actualizacion, "_", huella)
+  anterior <- version$datos
+  etiqueta_anterior <- NA_character_
+  if (file.exists(registro)) {
+    ultima <- tail(fread(registro), 1)
+    if (ultima$huella == huella) {
+      message("Sin cambios: la huella ", huella, " ya es la última registrada.")
+      return(invisible(NULL))
+    }
+    etiqueta_anterior <- ultima$version
+    anterior <- leer_version(etiqueta_anterior)
   }
 
-  etiqueta <- paste0(version$actualizacion, "_", huella)
+  cambios <- listar_cambios(anterior, version$datos)
+  # Un archivo de más de 100 MB impediría enviar la versión a GitHub.
+  if (nrow(cambios) > 1e5) {
+    resumen <- data.table(tipo = "masivo", ahora = paste(nrow(cambios), "cambios sin detallar"))
+    cambios <- rbind(cambios[0], resumen, fill = TRUE)
+  }
+  cambios[, `:=`(version_anterior = etiqueta_anterior, version = etiqueta)]
+  setcolorder(cambios, c("version_anterior", "version"))
+  archivo_cambios <- file.path(dirname(registro), "cambios.csv")
+  fwrite(cambios, archivo_cambios, append = file.exists(archivo_cambios))
   fwrite(
     data.table(
       version = etiqueta,
@@ -134,8 +152,59 @@ guardar_version <- function(ruta = "datos/pagina.html", registro = "datos/versio
     ),
     registro, append = file.exists(registro)
   )
-  message("Versión registrada: ", etiqueta)
+  message("Versión registrada: ", etiqueta, ", con ", nrow(cambios), " filas en cambios.csv.")
   invisible(etiqueta)
+}
+
+# Escribe los números con hasta 15 cifras y sin notación científica.
+como_texto <- function(x) {
+  if (!is.numeric(x)) return(x)
+  fifelse(is.na(x), NA_character_, formatC(x, digits = 15, format = "fg"))
+}
+
+# Una fila por cada campo que cambió en los resultados presentes en ambas tablas.
+campos_modificados <- function(anterior, nueva) {
+  ambas <- merge(anterior, nueva, by = llave, suffixes = c("_antes", "_ahora"))
+  rbindlist(lapply(setdiff(columnas, llave), function(campo) {
+    antes <- ambas[[paste0(campo, "_antes")]]
+    ahora <- ambas[[paste0(campo, "_ahora")]]
+    # fread() redondea los números del CSV oficial con más de 15 cifras, de ahí la tolerancia.
+    distinto <- is.na(antes) != is.na(ahora) | fcoalesce(
+      if (campo %in% numericas) abs(antes - ahora) > 1e-12 * abs(antes) else antes != ahora,
+      FALSE
+    )
+    ambas[distinto, .(
+      muestra_id, parametro, fraccion,
+      punto_id = punto_id_ahora, fecha_muestra = fecha_muestra_ahora,
+      campo = rep(campo, .N),
+      antes = como_texto(antes[distinto]), ahora = como_texto(ahora[distinto])
+    )]
+  }))
+}
+
+# Reúne en una sola tabla los resultados agregados, retirados y modificados.
+listar_cambios <- function(anterior, nueva) {
+  # Los resultados bajo o sobre el límite se escriben como "<11" o ">500".
+  completos <- function(d, tipo) {
+    resultado <- d[, fcase(
+      estado == "bajo el límite", paste0("<", como_texto(limite)),
+      estado == "sobre el límite", paste0(">", como_texto(limite)),
+      default = como_texto(valor)
+    )]
+    vacio <- rep(NA_character_, nrow(d))
+    d[, .(
+      tipo = rep(tipo, .N), muestra_id, parametro, fraccion, punto_id, fecha_muestra,
+      campo = rep("resultado", .N),
+      antes = if (tipo == "retirado") resultado else vacio,
+      ahora = if (tipo == "agregado") resultado else vacio
+    )]
+  }
+  modificados <- campos_modificados(anterior, nueva)
+  rbind(
+    completos(nueva[!anterior, on = llave], "agregado"),
+    completos(anterior[!nueva, on = llave], "retirado"),
+    cbind(tipo = rep("modificado", nrow(modificados)), modificados)
+  )
 }
 
 # Compara dos tablas o dos versiones en cualquiera de los formatos de leer_version().
@@ -143,21 +212,7 @@ comparar_versiones <- function(anterior, nueva) {
   if (is.character(anterior)) anterior <- leer_version(anterior)
   if (is.character(nueva)) nueva <- leer_version(nueva)
 
-  ambas <- merge(anterior, nueva, by = llave, suffixes = c("_antes", "_ahora"))
-  cambios <- rbindlist(lapply(setdiff(columnas, llave), function(campo) {
-    antes <- ambas[[paste0(campo, "_antes")]]
-    ahora <- ambas[[paste0(campo, "_ahora")]]
-    distinto <- is.na(antes) != is.na(ahora)
-    # fread() redondea los números del CSV oficial con más de 15 cifras, de ahí la tolerancia.
-    distinto <- distinto | fcoalesce(
-      if (campo %in% numericas) abs(antes - ahora) > 1e-12 * abs(antes) else antes != ahora,
-      FALSE
-    )
-    ambas[distinto, c(.SD, list(
-      campo = campo, antes = as.character(antes[distinto]), ahora = as.character(ahora[distinto])
-    )), .SDcols = llave]
-  }))
-  modificadas <- cambios[, .(
+  modificadas <- campos_modificados(anterior, nueva)[, .(
     campos = paste(campo, collapse = ", "),
     detalle = paste0(
       campo, ": ", fcoalesce(antes, "vacío"), " > ", fcoalesce(ahora, "vacío"),
