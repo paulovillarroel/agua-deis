@@ -1,0 +1,3 @@
+# Conserva los bytes originales y evita mostrar diferencias de una línea de 7 MB.
+datos/pagina.html binary
+tests/testthat/muestra.csv -text
