@@ -16,7 +16,50 @@ Este es un proyecto independiente, sin relación con DEIS ni con el Ministerio d
 
 DEIS publica una sola página, que reemplaza cada vez que actualiza los datos. La base completa viene dentro de esa página. Este repositorio la descarga cada tres horas y guarda en Git cada estado distinto.
 
-En la carpeta `datos` se ve un solo HTML, el más reciente. Las versiones anteriores están en el historial de Git, y cada una se recupera completa por su etiqueta. Git almacena solo las diferencias entre ellas, por lo que el repositorio crece poco.
+En la carpeta `datos` se ve un solo HTML, el más reciente. Las versiones anteriores están en el historial de Git, y cada una se recupera completa por su etiqueta.
+
+### Enfoque
+
+```mermaid
+flowchart LR
+  deis["Página<br/>de DEIS"]
+  subgraph evidencia["Evidencia"]
+    a["HTML<br/>anterior"]
+    b["HTML<br/>nuevo"]
+  end
+  subgraph interpretacion["Interpretación"]
+    ta["Tabla<br/>anterior"]
+    tb["Tabla<br/>nueva"]
+  end
+  subgraph significado["Significado"]
+    cambios["cambios.csv<br/>agregado<br/>retirado<br/>modificado"]
+  end
+
+  deis -->|"cada 3 horas"| b
+  a -->|"lectura"| ta
+  b -->|"lectura"| tb
+  ta -->|"comparación"| cambios
+  tb -->|"por llave"| cambios
+```
+
+El diseño separa tres capas:
+
+- Evidencia. Se versiona la página tal como DEIS la publicó. Es el único dato que no se puede reconstruir después.
+- Interpretación. La tabla de resultados se genera desde la página cada vez que se lee. Si se corrige el extractor, las versiones antiguas se pueden volver a leer con la corrección.
+- Significado. Git reconoce qué bytes cambiaron, pero desconoce qué es una muestra o un parámetro. La comparación por llave traduce esa diferencia a resultados agregados, retirados o modificados.
+
+Git trata cada versión como una foto completa. Al empaquetarlas comprime lo que se repite entre ellas, y por eso el repositorio crece poco: en pruebas con actualizaciones simuladas, una página de 7,6 MB sumó unos 4 KB por versión.
+
+La idea se parece a la de [Delta Lake](https://delta.io/), un formato para versionar tablas:
+
+| Delta Lake | Este repositorio |
+| --- | --- |
+| Tabla en archivos Parquet | Página original en HTML |
+| Registro de transacciones | Historial de Git y `datos/versiones.csv` |
+| Lectura de una versión pasada (*time travel*) | Lectura por etiqueta |
+| Registro de filas cambiadas (*Change Data Feed*) | `datos/cambios.csv` |
+
+Delta Lake conviene con tablas grandes y consultas frecuentes en SQL. Para una página que cambia pocas veces, Git conserva el original y no requiere otra infraestructura.
 
 ### Identificación de una versión
 
