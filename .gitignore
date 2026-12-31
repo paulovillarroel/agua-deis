@@ -5,3 +5,4 @@ CLAUDE.md
 .RData
 .Rproj.user/
 .claude/settings.local.json
+__pycache__/

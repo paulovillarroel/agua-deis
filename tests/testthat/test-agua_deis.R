@@ -37,6 +37,26 @@ test_that("el HTML equivale al CSV oficial en ambos formatos", {
   }
 })
 
+# Se omite si el Python de la variable de entorno PYTHON, o python3, no tiene pandas.
+test_that("el lector en Python entrega la misma tabla que el de R", {
+  python <- Sys.getenv("PYTHON", "python3")
+  ejecutar <- function(codigo, ...) {
+    suppressWarnings(system2(python, c("-B", "-c", shQuote(codigo), ...), stderr = FALSE))
+  }
+  skip_if(ejecutar("import pandas") != 0, "Python sin pandas")
+  codigo <- paste(
+    "import sys; sys.path.insert(0, '../../python')",
+    "from agua_deis import leer_version",
+    "leer_version(sys.argv[1]).to_csv(sys.argv[2], sep=';', decimal=',', index=False)",
+    sep = "; "
+  )
+  for (html in c("muestra.html", "muestra_siss.html")) {
+    csv <- tempfile(fileext = ".csv")
+    expect_equal(ejecutar(codigo, html, csv), 0)
+    expect_equal(calcular_huella(leer_version(csv)), calcular_huella(leer_version(html)))
+  }
+})
+
 test_that("la columna fuente aparece solo en las versiones que la publican", {
   expect_equal(names(leer_version("muestra.html")), setdiff(columnas, "fuente"))
   nueva <- leer_version("muestra_siss.html")
