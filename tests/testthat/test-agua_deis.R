@@ -139,6 +139,47 @@ test_that("el paso al formato con la SISS registra solo los resultados agregados
   expect_true(all(startsWith(cambios$muestra_id, "SISS-")))
 })
 
+test_that("los cambios en las notas y el diccionario se registran una sola vez", {
+  pagina <- normalizePath("muestra_siss.html")
+  usar_repositorio()
+  suppressMessages(guardar_notas())
+  expect_equal(nrow(fread("datos/cambios_notas.csv")), 0)
+
+  file.copy(pagina, "datos/pagina.html", overwrite = TRUE)
+  nueva <- suppressMessages(guardar_version())
+  suppressMessages(guardar_notas(fecha = "2026-12-30"))
+  cambios <- fread("datos/cambios_notas.csv", colClasses = "character", na.strings = "")
+  expect_equal(unique(cambios$version), nueva)
+  expect_equal(unique(cambios$detectado), "2026-12-30")
+  # Con el cambio de nombre de la fuente, las notas generales siguen emparejadas.
+  expect_equal(
+    cambios[nombre == "Última actualización" & campo == "texto", c(antes, ahora)],
+    c("29-12-2026", "30-12-2026")
+  )
+  expect_equal(cambios[tipo == "retirado", .N], 0)
+  expect_setequal(cambios[tipo == "agregado" & seccion == "notas", fuente], "SISS")
+  expect_setequal(cambios[tipo == "agregado" & seccion == "diccionario", nombre], "fuente")
+
+  suppressMessages(guardar_notas())
+  expect_equal(nrow(fread("datos/cambios_notas.csv")), nrow(cambios))
+})
+
+test_that("un cambio solo en las notas se registra sin crear una versión", {
+  version <- usar_repositorio()
+  suppressMessages(guardar_notas())
+  html <- readLines("datos/pagina.html", encoding = "UTF-8")
+  html <- sub("se omiten 12 resultados de olor", "se omiten 20 resultados de olor", html)
+  writeLines(html, "datos/pagina.html", useBytes = TRUE)
+
+  expect_message(guardar_version(), "Sin cambios")
+  cambios <- suppressMessages(guardar_notas())
+  expect_equal(nrow(fread("datos/versiones.csv")), 1)
+  expect_equal(cambios[, .(tipo, nombre, fuente, campo, version)], data.table(
+    tipo = "modificado", nombre = "Resultados excluidos", fuente = "SEREMI",
+    campo = "texto", version = version
+  ))
+})
+
 test_that("los números se escriben sin espacios ni notación científica", {
   expect_equal(
     como_texto(c(0.019, 6.53, 1e-7, 1234567, NA)),
