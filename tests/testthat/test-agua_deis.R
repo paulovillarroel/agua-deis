@@ -1,5 +1,7 @@
 # muestra.html y muestra.csv contienen 12 muestras reales de la publicación del
-# 29-12-2026, con los totales del README ajustados a 215 resultados.
+# 29-12-2026, con los totales del README ajustados a 215 resultados. muestra_siss.html y
+# muestra_siss.csv contienen las mismas 12 y otras 4 de la SISS, una por cada fuente, en el
+# formato del 30-12-2026.
 # Ejecución desde la raíz: Rscript -e 'testthat::test_dir("tests/testthat")'
 
 source("../../R/agua_deis.R")
@@ -23,12 +25,35 @@ usar_repositorio <- function(entorno = parent.frame()) {
 filas <- function(comparacion) sapply(comparacion, nrow)
 sin_cambios <- c(agregadas = 0, retiradas = 0, modificadas = 0, identificadores = 0)
 
-test_that("el HTML equivale al CSV oficial", {
-  expect_equal(filas(comparar_versiones("muestra.html", "muestra.csv")), sin_cambios)
-  expect_equal(
-    calcular_huella(leer_version("muestra.html")),
-    calcular_huella(leer_version("muestra.csv"))
+test_that("el HTML equivale al CSV oficial en ambos formatos", {
+  # Otra huella indica que cambió el cálculo y rompe la continuidad del registro.
+  huellas <- c(muestra = "581e5304", muestra_siss = "e808361d")
+  for (i in names(huellas)) {
+    html <- paste0(i, ".html")
+    csv <- paste0(i, ".csv")
+    expect_equal(filas(comparar_versiones(html, csv)), sin_cambios)
+    expect_equal(calcular_huella(leer_version(html)), huellas[[i]])
+    expect_equal(calcular_huella(leer_version(csv)), huellas[[i]])
+  }
+})
+
+test_that("la columna fuente aparece solo en las versiones que la publican", {
+  expect_equal(names(leer_version("muestra.html")), setdiff(columnas, "fuente"))
+  nueva <- leer_version("muestra_siss.html")
+  expect_equal(names(nueva), columnas)
+  expect_setequal(
+    nueva[institucion == "SISS", fuente],
+    c("SISS", "SISS - Aguas Andinas", "SISS - Coopagua", "SISS - ESVAL")
   )
+})
+
+test_that("el formato comprimido admite grupos con posición explícita", {
+  html <- readLines("muestra_siss.html", encoding = "UTF-8")
+  html <- sub('"R":"\\|([^|]*)\\|([^|]*)\\|', '"R":"|1:\\2|0:\\1|2:', html)
+  expect_true(any(grepl('"R":"|1:', html, fixed = TRUE)))
+  ruta <- tempfile(fileext = ".html")
+  writeLines(html, ruta, useBytes = TRUE)
+  expect_equal(calcular_huella(leer_version(ruta)), "e808361d")
 })
 
 test_that("la comparación detecta filas agregadas, retiradas y modificadas", {
@@ -99,6 +124,28 @@ test_that("una versión nueva escribe sus cambios", {
   expect_true(any(startsWith(cambios[tipo == "retirado", antes], "<")))
 })
 
+test_that("el paso al formato con la SISS registra solo los resultados agregados", {
+  pagina <- normalizePath("muestra_siss.html")
+  version <- usar_repositorio()
+  file.copy(pagina, "datos/pagina.html", overwrite = TRUE)
+
+  nueva <- suppressMessages(guardar_version())
+  versiones <- fread("datos/versiones.csv", na.strings = "")
+  expect_equal(versiones$version, c(version, nueva))
+  expect_equal(is.na(versiones$origen), c(FALSE, TRUE))
+  expect_equal(versiones$resultados, c(215, 243))
+  cambios <- fread("datos/cambios.csv")
+  expect_equal(cambios[, .N, by = tipo], data.table(tipo = "agregado", N = 28L))
+  expect_true(all(startsWith(cambios$muestra_id, "SISS-")))
+})
+
+test_that("los números se escriben sin espacios ni notación científica", {
+  expect_equal(
+    como_texto(c(0.019, 6.53, 1e-7, 1234567, NA)),
+    c("0.019", "6.53", "0.0000001", "1234567", NA)
+  )
+})
+
 test_that("los identificadores desplazados generan una advertencia", {
   anterior <- leer_version("muestra.html")
   ids <- unique(anterior$muestra_id)
@@ -118,4 +165,16 @@ test_that("un HTML sin datos o con totales distintos detiene la lectura", {
 
   writeLines(sub('["punto_id",', '["punto",', html, fixed = TRUE), ruta, useBytes = TRUE)
   expect_error(leer_html(ruta), "diccionario")
+})
+
+test_that("un HTML comprimido con contenido desconocido detiene la lectura", {
+  html <- readLines("muestra_siss.html", encoding = "UTF-8")
+  ruta <- tempfile(fileext = ".html")
+
+  writeLines(sub('"R":"|0=', '"R":"|0?', html, fixed = TRUE), ruta, useBytes = TRUE)
+  expect_error(leer_html(ruta), "codificación desconocida")
+
+  html <- sub('"Cobertura","SISS"', '"Cobertura","Otra"', html, fixed = TRUE)
+  writeLines(html, ruta, useBytes = TRUE)
+  expect_error(leer_html(ruta), "instituciones")
 })
