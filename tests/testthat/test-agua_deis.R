@@ -107,6 +107,18 @@ test_that("una versión se recupera desde su etiqueta de Git", {
   version <- usar_repositorio()
   expect_match(version, "^2026-12-29_[0-9a-f]{8}$")
   expect_equal(filas(comparar_versiones(html, version)), sin_cambios)
+})
+
+test_that("una versión ausente en Git se descarga por su nombre", {
+  # Una carpeta temporal hace de sitio web, para que la prueba no dependa de la conexión.
+  sitio <- tempfile()
+  dir.create(file.path(sitio, "publicada", "datos"), recursive = TRUE)
+  file.copy("muestra_siss.html", file.path(sitio, "publicada", "datos", "pagina.html"))
+  original <- repositorio
+  assign("repositorio", paste0("file://", sitio), envir = globalenv())
+  withr::defer(assign("repositorio", original, envir = globalenv()))
+
+  expect_equal(calcular_huella(leer_version("publicada")), "e808361d")
   expect_error(leer_version("inexistente"), "No existe un archivo ni una versión")
 })
 

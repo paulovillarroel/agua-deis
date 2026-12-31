@@ -10,6 +10,7 @@ columnas <- c(
 )
 numericas <- c("valor", "limite", "norma_min", "norma_max")
 llave <- c("muestra_id", "parametro", "fraccion")
+repositorio <- "https://raw.githubusercontent.com/paulovillarroel/agua-deis"
 
 # Lleva el JSON comprimido, vigente desde el 30-12-2026, a la estructura del original.
 # Replica la función decodificar() de la página.
@@ -125,15 +126,23 @@ validar <- function(datos, readme) {
   }
 }
 
-# Devuelve la tabla de resultados desde un HTML, el CSV oficial o una etiqueta de Git.
+# Devuelve la tabla de resultados desde un HTML, el CSV oficial o el nombre de una versión.
+# Una versión se busca en la copia local de Git y, si no está ahí, se descarga.
 leer_version <- function(version) {
   if (!file.exists(version)) {
     html <- tempfile(fileext = ".html")
     on.exit(unlink(html))
     objeto <- shQuote(paste0(version, ":datos/pagina.html"))
-    if (system2("git", c("show", objeto), stdout = html, stderr = FALSE) != 0) {
-      stop("No existe un archivo ni una versión registrada con el nombre ", version, ".")
-    }
+    direccion <- paste0(repositorio, "/", version, "/datos/pagina.html")
+    suppressWarnings(
+      if (system2("git", c("show", objeto), stdout = html, stderr = FALSE) != 0) tryCatch(
+        download.file(direccion, html, mode = "wb", quiet = TRUE),
+        error = function(e) stop(
+          "No existe un archivo ni una versión registrada con el nombre ", version,
+          ", o no se pudo descargar.", call. = FALSE
+        )
+      )
+    )
     version <- html
   }
   if (!grepl("\\.csv$", version)) return(leer_html(version)$datos)
