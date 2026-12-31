@@ -14,12 +14,13 @@ Este es un proyecto independiente, sin relación con DEIS ni con el Ministerio d
 
 ## Descarga y uso de los datos
 
-El repositorio guarda la base dentro de la página HTML de DEIS. La función `leer_version()` la convierte en una tabla con una fila por muestra, parámetro y fracción. Los registros de versiones y de cambios son archivos CSV y se abren directamente.
+El repositorio guarda la base dentro de la página HTML de DEIS. La función `leer_version()`, disponible en R y en Python, la convierte en una tabla con una fila por muestra, parámetro y fracción. Los registros de versiones y de cambios son archivos CSV y se abren directamente.
 
 | Necesidad | Sección |
 | --- | --- |
 | Base de una versión en R | [Lectura en R](#lectura-en-r) |
-| Base para Excel, Python u otro programa | [Exportación a CSV](#exportación-a-csv) |
+| Base de una versión en Python | [Lectura en Python](#lectura-en-python) |
+| Base para Excel u otro programa | [Exportación a CSV](#exportación-a-csv) |
 | Diferencias entre actualizaciones de DEIS | [Consulta de los cambios](#consulta-de-los-cambios) |
 | Todas las versiones y su comparación | [Copia local](#copia-local) |
 
@@ -44,18 +45,54 @@ datos <- leer_version("pagina.html")
 
 Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). Con `version <- "main"` se obtiene la página más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
 
+### Lectura en Python
+
+Se necesita el paquete `pandas`:
+
+```bash
+pip install pandas
+```
+
+Este código descarga el lector y con él la versión indicada, sin clonar el repositorio ni usar R:
+
+```python
+from urllib.request import urlretrieve
+
+urlretrieve(
+    "https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/python/agua_deis.py",
+    "agua_deis.py",
+)
+from agua_deis import leer_version
+
+datos = leer_version("2026-12-30_bccceb82")
+```
+
+El resultado es un `DataFrame` con las mismas filas y columnas que la lectura en R. La función también acepta `"main"`, para la página más reciente, y la ruta de un HTML ya descargado. La comparación de versiones y el cálculo de la huella están disponibles solo en R.
+
 ### Exportación a CSV
 
-Después de leer una versión, la tabla se puede guardar en CSV con coma como separador y punto decimal, el formato que espera `pandas.read_csv()` en Python:
+Después de leer una versión, la tabla se puede guardar en CSV con coma como separador y punto decimal. En R:
 
 ```r
 fwrite(datos, "agua_deis.csv")
 ```
 
-Para Excel en español conviene el punto y coma como separador y la coma decimal:
+En Python:
+
+```python
+datos.to_csv("agua_deis.csv", index=False)
+```
+
+Para Excel en español conviene el punto y coma como separador y la coma decimal. En R:
 
 ```r
 fwrite(datos, "agua_deis_excel.csv", sep = ";", dec = ",", bom = TRUE)
+```
+
+En Python:
+
+```python
+datos.to_csv("agua_deis_excel.csv", sep=";", decimal=",", index=False, encoding="utf-8-sig")
 ```
 
 ### Consulta de los cambios
@@ -250,6 +287,7 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 | `datos/cambios_notas.csv` | Registro de cambios en las notas y el diccionario |
 | `datos/notas.csv` | Notas y diccionario vigentes |
 | `R/agua_deis.R` | Funciones de lectura, registro y comparación |
+| `python/agua_deis.py` | Función de lectura en Python |
 | `scripts/actualizar.sh` | Descarga y registro |
 
 ## Consideraciones para el análisis
