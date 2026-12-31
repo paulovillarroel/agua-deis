@@ -175,20 +175,38 @@ Mi pregunta: [ESCRIBE AQUÍ TU PREGUNTA]
 
 ACCESO A LOS DATOS
 - Versiones disponibles: https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/versiones.csv
-  Usa la última fila, salvo que la pregunta pida otra.
+  El nombre está en la columna version. Usa la última fila, salvo que la pregunta pida otra.
 - Notas de DEIS y definición de las columnas: https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/notas.csv
   Corresponden a la última publicación. Léelas antes de analizar: también informan los resultados excluidos.
 - Python (requiere pandas): descarga https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/python/agua_deis.py, importa leer_version y ejecuta leer_version("NOMBRE_DE_LA_VERSION"). Con uv: uv run --with pandas python script.py
 - R (requiere data.table y jsonlite): ejecuta source("https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/R/agua_deis.R", encoding = "UTF-8") y luego leer_version("NOMBRE_DE_LA_VERSION"). La función comparar_versiones("VERSION_A", "VERSION_B") compara dos versiones.
 - Cambios ya calculados entre versiones: https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/cambios.csv para los resultados y https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/cambios_notas.csv para las notas y el diccionario.
 - Los CSV del repositorio usan coma como separador y punto decimal. Puedes revisar el código del lector antes de ejecutarlo.
-- Si no puedes ejecutar código o no tienes acceso a internet, dilo y entrega el código para que yo lo ejecute.
+- Si no puedes ejecutar código o no tienes acceso a internet, dilo, entrega un código breve que imprima lo necesario para responder y pídeme que te pegue la salida. No inventes cifras.
+
+COLUMNAS DE LA TABLA QUE ENTREGA leer_version()
+- muestra_id, punto_id: identificadores de la muestra y del punto.
+- institucion: SEREMI | DGA | SISS
+- fuente: institución y, en la SISS, la empresa sanitaria cuando corresponde: SEREMI | DGA | SISS | SISS - Aguas Andinas | SISS - ESVAL | SISS - Coopagua. No existe en la versión del 29-12-2026.
+- region: Metropolitana | Valparaíso
+- comuna, punto: nombres del lugar. La comuna puede estar vacía.
+- fecha_muestra: texto con formato aaaa-mm-dd.
+- tipo_agua: Superficial / riego | Subterránea | Agua potable | Agua de mar | No especificada
+- parametro: nombre del parámetro, como pH, Manganeso o Sulfato. Revisa los nombres exactos antes de filtrar.
+- fraccion: total | disuelta | no especificada | no aplica
+- estado: cuantificado | bajo el límite | sobre el límite
+- valor, limite: números. Cada fila trae solo uno de los dos.
+- unidad: vacía si el origen no la informa.
+- norma: NCh 1333 | DS 735 | NCh 409 | vacía
+- norma_min, norma_max: números. norma_min solo se usa en pH.
+- periodo: Antes del evento | Desde el evento
+Los valores corresponden a la versión 2026-12-30_bccceb82. Si una versión posterior trae otros, usa los de esa versión.
 
 REGLAS PARA EL ANÁLISIS
 1. Cada fila es un resultado. La llave es muestra_id, parametro y fraccion.
 2. Revisa la columna estado. Si es «cuantificado», usa valor. Si es «bajo el límite», valor está vacío y el resultado real es menor que limite. Si es «sobre el límite», es mayor que limite. Un valor vacío no es cero. Indica cuántos de los resultados que usaste están en cada caso y cómo los trataste.
 3. No mezcles unidades distintas ni las fracciones total, disuelta y no especificada. No compares resultados sin unidad.
-4. Para evaluar un límite usa norma_min y norma_max de la misma fila. Si están vacíos, no hay referencia: no asignes una. La NCh 1333 se refiere a agua de riego; el DS 735 y la NCh 409, a agua potable. Superar un límite de referencia no demuestra por sí solo un incumplimiento legal.
+4. Para evaluar un límite usa norma_min y norma_max de la misma fila. Si están vacíos, no hay referencia: no asignes una. La NCh 1333 se refiere a agua de riego; el DS 735 y la NCh 409, a agua potable. En conductividad, 750 es un umbral sin efectos esperables en cultivos y no un máximo legal. Superar un límite de referencia no demuestra por sí solo un incumplimiento legal.
 5. Busca los lugares por nombre y comuna, muestra las coincidencias y luego usa punto_id. Un mismo lugar puede tener más de un punto_id si lo midió más de una institución.
 6. La columna periodo separa los resultados antes y desde el evento del 25-11-2026. Si comparas ambos, indica qué años cubre el «antes»: algunos puntos tienen pocas mediciones recientes. La coincidencia en el tiempo no demuestra la causa.
 7. Los datos son preliminares, y DEIS puede corregir resultados ya publicados.
