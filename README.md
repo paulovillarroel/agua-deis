@@ -22,7 +22,8 @@ El repositorio guarda la base dentro de la página HTML de DEIS. La función `le
 | Base de una versión en Python | [Lectura en Python](#lectura-en-python) |
 | Base para Excel u otro programa | [Exportación a CSV](#exportación-a-csv) |
 | Diferencias entre actualizaciones de DEIS | [Consulta de los cambios](#consulta-de-los-cambios) |
-| Todas las versiones y su comparación | [Copia local](#copia-local) |
+| Comparación de dos versiones | [Comparación de versiones](#comparación-de-versiones) |
+| Todas las versiones sin conexión | [Copia local](#copia-local) |
 
 ### Lectura en R
 
@@ -32,18 +33,17 @@ Se necesitan los paquetes `data.table` y `jsonlite`. Con [pak](https://pak.r-lib
 pak::pak(c("data.table", "jsonlite"))
 ```
 
-Este código descarga una versión y la lee, sin clonar el repositorio:
+Este código carga las funciones y descarga la versión indicada, sin clonar el repositorio:
 
 ```r
-repositorio <- "https://raw.githubusercontent.com/paulovillarroel/agua-deis"
-version <- "2026-12-30_bccceb82"
-
-source(file.path(repositorio, "main/R/agua_deis.R"), encoding = "UTF-8")
-download.file(file.path(repositorio, version, "datos/pagina.html"), "pagina.html", mode = "wb")
-datos <- leer_version("pagina.html")
+source(
+  "https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/R/agua_deis.R",
+  encoding = "UTF-8"
+)
+datos <- leer_version("2026-12-30_bccceb82")
 ```
 
-Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). Con `version <- "main"` se obtiene la página más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
+Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). Con `leer_version("main")` se obtiene la página más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
 
 ### Lectura en Python
 
@@ -131,7 +131,7 @@ git clone https://github.com/paulovillarroel/agua-deis.git
 cd agua-deis
 ```
 
-Desde esa carpeta, cada versión se lee por su nombre:
+Desde esa carpeta, cada versión se lee por su nombre y sin conexión:
 
 ```r
 source("R/agua_deis.R")
@@ -146,7 +146,7 @@ git show 2026-12-29_f33382fc:datos/pagina.html > pagina.html
 
 ### Comparación de versiones
 
-En la copia local se pueden comparar dos versiones cualesquiera, aunque no sean consecutivas:
+Las funciones de R comparan dos versiones cualesquiera, aunque no sean consecutivas y sin necesidad de una copia local:
 
 ```r
 cambios <- comparar_versiones("2026-12-29_f33382fc", "2026-12-30_bccceb82")
