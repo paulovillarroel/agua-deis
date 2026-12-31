@@ -26,10 +26,10 @@ El repositorio guarda la base dentro de la página HTML de DEIS. La función `le
 
 ### Lectura en R
 
-Se necesitan los paquetes `data.table` y `jsonlite`:
+Se necesitan los paquetes `data.table` y `jsonlite`. Con [pak](https://pak.r-lib.org/) se instalan así:
 
 ```r
-install.packages(c("data.table", "jsonlite"))
+pak::pak(c("data.table", "jsonlite"))
 ```
 
 Este código descarga una versión y la lee, sin clonar el repositorio:
@@ -47,10 +47,16 @@ Los nombres de las versiones están en la primera columna de [`datos/versiones.c
 
 ### Lectura en Python
 
-Se necesita el paquete `pandas`:
+Se necesita el paquete `pandas`. En un proyecto de [uv](https://docs.astral.sh/uv/) se agrega así:
 
 ```bash
-pip install pandas
+uv add pandas
+```
+
+Para usarlo sin crear un proyecto, este comando abre una sesión de Python con `pandas` disponible:
+
+```bash
+uv run --with pandas python
 ```
 
 Este código descarga el lector y con él la versión indicada, sin clonar el repositorio ni usar R:
