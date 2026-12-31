@@ -12,6 +12,114 @@ El contenido de los datos es responsabilidad de DEIS, incluidos sus errores, omi
 
 Este es un proyecto independiente, sin relación con DEIS ni con el Ministerio de Salud.
 
+## Descarga y uso de los datos
+
+El repositorio guarda la base dentro de la página HTML de DEIS. La función `leer_version()` la convierte en una tabla con una fila por muestra, parámetro y fracción. Los registros de versiones y de cambios son archivos CSV y se abren directamente.
+
+| Necesidad | Sección |
+| --- | --- |
+| Base de una versión en R | [Lectura en R](#lectura-en-r) |
+| Base para Excel, Python u otro programa | [Exportación a CSV](#exportación-a-csv) |
+| Diferencias entre actualizaciones de DEIS | [Consulta de los cambios](#consulta-de-los-cambios) |
+| Todas las versiones y su comparación | [Copia local](#copia-local) |
+
+### Lectura en R
+
+Se necesitan los paquetes `data.table` y `jsonlite`:
+
+```r
+install.packages(c("data.table", "jsonlite"))
+```
+
+Este código descarga una versión y la lee, sin clonar el repositorio:
+
+```r
+repositorio <- "https://raw.githubusercontent.com/paulovillarroel/agua-deis"
+version <- "2026-12-30_bccceb82"
+
+source(file.path(repositorio, "main/R/agua_deis.R"), encoding = "UTF-8")
+download.file(file.path(repositorio, version, "datos/pagina.html"), "pagina.html", mode = "wb")
+datos <- leer_version("pagina.html")
+```
+
+Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). Con `version <- "main"` se obtiene la página más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
+
+### Exportación a CSV
+
+Después de leer una versión, la tabla se puede guardar en CSV con coma como separador y punto decimal, el formato que espera `pandas.read_csv()` en Python:
+
+```r
+fwrite(datos, "agua_deis.csv")
+```
+
+Para Excel en español conviene el punto y coma como separador y la coma decimal:
+
+```r
+fwrite(datos, "agua_deis_excel.csv", sep = ";", dec = ",", bom = TRUE)
+```
+
+### Consulta de los cambios
+
+Los registros se leen desde su dirección web, sin las funciones de este repositorio. En R:
+
+```r
+library(data.table)
+cambios <- fread("https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/cambios.csv")
+cambios[version == "2026-12-30_bccceb82" & tipo == "modificado"]
+```
+
+En Python:
+
+```python
+import pandas as pd
+
+cambios = pd.read_csv("https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/datos/cambios.csv")
+cambios[(cambios["version"] == "2026-12-30_bccceb82") & (cambios["tipo"] == "modificado")]
+```
+
+Con `versiones.csv` o `cambios_notas.csv` al final de la dirección se obtienen los otros registros. Sus columnas se describen en [Registro de versiones](#registro-de-versiones), [Registro de cambios](#registro-de-cambios) y [Registro de cambios en las notas](#registro-de-cambios-en-las-notas).
+
+### Copia local
+
+Una copia del repositorio incluye todas las versiones:
+
+```bash
+git clone https://github.com/paulovillarroel/agua-deis.git
+cd agua-deis
+```
+
+Desde esa carpeta, cada versión se lee por su nombre:
+
+```r
+source("R/agua_deis.R")
+datos <- leer_version("2026-12-29_f33382fc")
+```
+
+El comando `git tag` muestra las versiones disponibles y `git pull --tags` trae las nuevas. La página original de una versión también se puede extraer con Git:
+
+```bash
+git show 2026-12-29_f33382fc:datos/pagina.html > pagina.html
+```
+
+### Comparación de versiones
+
+En la copia local se pueden comparar dos versiones cualesquiera, aunque no sean consecutivas:
+
+```r
+cambios <- comparar_versiones("2026-12-29_f33382fc", "2026-12-30_bccceb82")
+cambios$agregadas
+cambios$retiradas
+cambios$modificadas
+```
+
+### Identificación de un CSV descargado desde DEIS
+
+El CSV de la página de DEIS no indica a qué versión corresponde. Su huella permite buscarlo en `datos/versiones.csv`:
+
+```r
+calcular_huella(leer_version("Vigilancia_calidad_agua_base_completa.csv"))
+```
+
 ## Funcionamiento del versionado
 
 DEIS publica una sola página, que reemplaza cada vez que actualiza los datos. La base completa viene dentro de esa página. Este repositorio la descarga cada tres horas y guarda en Git cada estado distinto.
@@ -75,7 +183,8 @@ La huella es necesaria porque DEIS puede corregir los datos sin modificar la fec
 1. GitHub Actions descarga la página.
 2. Se leen los datos y se comprueba que los totales coincidan con los que declara DEIS.
 3. Se calcula la huella y se compara con la última registrada.
-4. Se actúa según el resultado:
+4. Se comparan las notas y el diccionario con los últimos registrados, y se anotan sus diferencias.
+5. Se actúa según el resultado:
 
 | Situación | Acción |
 | --- | --- |
@@ -102,6 +211,23 @@ La huella es necesaria porque DEIS puede corregir los datos sin modificar la fec
 - Un resultado modificado ocupa una fila por cada campo que cambió.
 - Una actualización con más de 100.000 cambios se resume en una fila de tipo `masivo`. El detalle se obtiene con `comparar_versiones()`.
 
+### Registro de cambios en las notas
+
+DEIS acompaña la base con notas sobre su contenido, como la cobertura o los resultados excluidos, y con un diccionario de variables. `datos/cambios_notas.csv` acumula sus diferencias, con una fila por cada texto agregado, retirado o modificado:
+
+| Columna | Contenido |
+| --- | --- |
+| `detectado` | Fecha de la revisión que encontró el cambio |
+| `version` | Última versión de los datos en ese momento |
+| `tipo` | `agregado`, `retirado` o `modificado` |
+| `seccion` | `notas` o `diccionario` |
+| `nombre` | Título de la nota o variable del diccionario |
+| `fuente` | Institución a la que se refiere la nota |
+| `campo` | Parte que cambió, por ejemplo `texto`, `fuente` o `valores` |
+| `antes`, `ahora` | Texto anterior y actual |
+
+Las notas pueden cambiar aunque los datos sean los mismos. En ese caso el cambio se registra sin crear una versión. `datos/notas.csv` contiene las notas y el diccionario vigentes, y sirve de base para la comparación siguiente.
+
 ### Formatos de la página
 
 DEIS cambió la estructura de la página el 30-12-2026: los resultados vienen comprimidos, se incorporaron las mediciones de la SISS y se agregó la columna `fuente`, que distingue a la empresa sanitaria. Las funciones leen ambos formatos.
@@ -114,60 +240,19 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 - El registro comienza el 29-12-2026. Las publicaciones anteriores no están disponibles.
 - Los cambios se detectan por `muestra_id`. Si DEIS renumerara las muestras, aparecerían como modificadas sin haber cambiado. `comparar_versiones()` advierte cuando hay muestras que cambiaron de punto o fecha.
 
-## Uso de las versiones
-
-Las funciones se usan desde una copia local del repositorio y requieren los paquetes `data.table` y `jsonlite`. Para traer las versiones nuevas:
-
-```bash
-git pull --tags
-```
-
-### Lectura
-
-```r
-source("R/agua_deis.R")
-actual <- leer_version("datos/pagina.html")
-anterior <- leer_version("2026-12-29_f33382fc")
-```
-
-Para que un análisis sea reproducible conviene leer los datos por el nombre de la versión y citarlo en los resultados.
-
-La página original también se puede extraer con Git:
-
-```bash
-git show 2026-12-29_f33382fc:datos/pagina.html > pagina.html
-```
-
-### Comparación
-
-Dos versiones cualesquiera se pueden comparar, aunque no sean consecutivas:
-
-```r
-cambios <- comparar_versiones("2026-12-29_f33382fc", "datos/pagina.html")
-cambios$agregadas
-cambios$retiradas
-cambios$modificadas
-```
-
-### Identificación de un CSV descargado
-
-El CSV de la página de DEIS no indica a qué versión corresponde. Su huella permite buscarlo en `datos/versiones.csv`:
-
-```r
-calcular_huella(leer_version("Vigilancia_calidad_agua_base_completa.csv"))
-```
-
 ## Contenido
 
 | Ruta | Contenido |
 | --- | --- |
 | `datos/pagina.html` | Última página descargada, con la base, las notas y el diccionario de DEIS |
 | `datos/versiones.csv` | Registro de versiones |
-| `datos/cambios.csv` | Registro de cambios |
+| `datos/cambios.csv` | Registro de cambios en los resultados |
+| `datos/cambios_notas.csv` | Registro de cambios en las notas y el diccionario |
+| `datos/notas.csv` | Notas y diccionario vigentes |
 | `R/agua_deis.R` | Funciones de lectura, registro y comparación |
 | `scripts/actualizar.sh` | Descarga y registro |
 
-## Uso de los datos
+## Consideraciones para el análisis
 
 - La llave de cada resultado es `muestra_id`, `parametro` y `fraccion`.
 - Si `estado` es «bajo el límite», `valor` está vacío y el límite de cuantificación aparece en `limite`. Un valor vacío no equivale a cero.

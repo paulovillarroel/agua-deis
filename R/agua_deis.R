@@ -250,6 +250,86 @@ listar_cambios <- function(anterior, nueva) {
   )
 }
 
+# Reúne las notas y el diccionario de leer_html() en una tabla, con una fila por texto.
+tabular_notas <- function(version) {
+  notas <- version$readme[, .(
+    seccion = "notas",
+    # Un título vacío continúa la nota anterior.
+    nombre = titulo[cummax(fifelse(titulo == "", 0L, seq_len(.N)))],
+    fuente, campo = "texto", texto
+  )]
+  diccionario <- melt(
+    version$diccionario, id.vars = "variable",
+    variable.name = "campo", value.name = "texto", variable.factor = FALSE
+  )
+  diccionario <- diccionario[, .(
+    seccion = "diccionario", nombre = variable, fuente = NA_character_, campo, texto
+  )]
+  rbind(notas, diccionario)[texto == "", texto := NA][]
+}
+
+# Una fila por cada texto agregado, retirado o modificado entre dos tablas de tabular_notas().
+comparar_notas <- function(anterior, nueva) {
+  anterior <- copy(anterior)[, `:=`(fila = .I, n = rowid(seccion, nombre, campo, fuente))]
+  nueva <- copy(nueva)[, `:=`(fila = .I, n = rowid(seccion, nombre, campo, fuente))]
+  emparejar <- function(a, b, por) {
+    b[a, on = por, .(antes = i.fila, ahora = x.fila), nomatch = NULL]
+  }
+
+  # Primero se emparejan los textos de igual título y fuente. Los restantes, por su orden en el
+  # título: DEIS renombra la fuente de casi todas las notas al incorporar una institución.
+  pares <- emparejar(anterior, nueva, c("seccion", "nombre", "campo", "fuente", "n"))
+  resto <- lapply(
+    list(anterior[!fila %in% pares$antes], nueva[!fila %in% pares$ahora]),
+    function(d) d[, n := rowid(seccion, nombre, campo)]
+  )
+  pares <- rbind(pares, emparejar(resto[[1]], resto[[2]], c("seccion", "nombre", "campo", "n")))
+
+  a <- anterior[pares$antes]
+  b <- nueva[pares$ahora]
+  distinto <- function(x, y) fcoalesce(x, "") != fcoalesce(y, "")
+  rbind(
+    nueva[!fila %in% pares$ahora, .(
+      tipo = rep("agregado", .N), seccion, nombre, fuente, campo,
+      antes = rep(NA_character_, .N), ahora = texto
+    )],
+    anterior[!fila %in% pares$antes, .(
+      tipo = rep("retirado", .N), seccion, nombre, fuente, campo,
+      antes = texto, ahora = rep(NA_character_, .N)
+    )],
+    b[, .(
+      tipo = "modificado", seccion, nombre, fuente, campo, antes = a$texto, ahora = texto
+    )][distinto(antes, ahora)],
+    b[, .(
+      tipo = "modificado", seccion, nombre, fuente, campo = "fuente",
+      antes = a$fuente, ahora = fuente
+    )][distinto(antes, ahora)]
+  )
+}
+
+# Agrega a cambios_notas.csv las diferencias con notas.csv, que guarda las últimas notas leídas,
+# y lo actualiza. Las notas pueden cambiar aunque los datos sean los mismos.
+guardar_notas <- function(ruta = "datos/pagina.html", registro = "datos/versiones.csv",
+                          fecha = as.Date(Sys.time(), tz = "America/Santiago")) {
+  nueva <- tabular_notas(leer_html(ruta))
+  archivo_notas <- file.path(dirname(registro), "notas.csv")
+  archivo_cambios <- file.path(dirname(registro), "cambios_notas.csv")
+  # fread() deja duplicadas las comillas internas de un texto, de ahí read.csv().
+  anterior <- if (!file.exists(archivo_notas)) nueva else {
+    as.data.table(read.csv(
+      archivo_notas, colClasses = "character", na.strings = "", encoding = "UTF-8"
+    ))
+  }
+
+  cambios <- comparar_notas(anterior, nueva)
+  cambios[, `:=`(detectado = fecha, version = tail(fread(registro)$version, 1))]
+  setcolorder(cambios, c("detectado", "version"))
+  fwrite(cambios, archivo_cambios, append = file.exists(archivo_cambios))
+  fwrite(nueva, archivo_notas)
+  message("Notas y diccionario: ", nrow(cambios), " filas en cambios_notas.csv.")
+  invisible(cambios)
+}
+
 # Compara dos tablas o dos versiones en cualquiera de los formatos de leer_version().
 comparar_versiones <- function(anterior, nueva) {
   if (is.character(anterior)) anterior <- leer_version(anterior)
