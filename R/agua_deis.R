@@ -2,34 +2,69 @@
 
 suppressPackageStartupMessages(library(data.table))
 
+# La página del 30-12-2026 agregó la columna fuente. Las anteriores tienen solo las otras 18.
 columnas <- c(
   "institucion", "muestra_id", "punto_id", "region", "comuna", "punto",
   "fecha_muestra", "tipo_agua", "parametro", "fraccion", "estado", "valor",
-  "limite", "unidad", "norma", "norma_min", "norma_max", "periodo"
+  "limite", "unidad", "norma", "norma_min", "norma_max", "periodo", "fuente"
 )
 numericas <- c("valor", "limite", "norma_min", "norma_max")
 llave <- c("muestra_id", "parametro", "fraccion")
 
+# Lleva el JSON comprimido, vigente desde el 30-12-2026, a la estructura del original.
+# Replica la función decodificar() de la página.
+decodificar <- function(json) {
+  if (!is.character(json$R)) return(json)
+
+  # Cada muestra trae la posición de su punto en P, que cuenta desde 0.
+  p <- json$P[as.integer(json$M[, 1]) + 1, ]
+  json$M <- cbind(p[, 1], json$M[, 2], p[, 2:5], json$M[, 3], p[, 6])
+
+  # Un grupo por muestra, separado por "|". Si parte con "n:", la cuenta sigue desde n.
+  grupos <- strsplit(substring(json$R, 2), "|", fixed = TRUE)[[1]]
+  orden <- seq_along(grupos) - 1L
+  salto <- as.integer(fifelse(grepl(":", grupos), sub(":.*", "", grupos), NA)) - orden
+  salto[1] <- fcoalesce(salto[1], 0L)
+  muestra <- orden + nafill(salto, "locf")
+
+  # Cada resultado es serie en base 36, signo del estado, valor y límite: "2~/11".
+  resultados <- strsplit(sub("^[0-9]+:", "", grupos), ",", fixed = TRUE)
+  muestra <- rep(muestra, lengths(resultados))
+  resultados <- unlist(resultados)
+  patron <- "^([0-9a-z]+)([=~!@])([^/]*)/?([^/]*)$"
+  if (!all(grepl(patron, resultados))) {
+    stop("Hay resultados con una codificación desconocida.")
+  }
+  parte <- function(i) sub(patron, paste0("\\", i), resultados)
+  json$R <- cbind(
+    muestra, strtoi(parte(1), 36), match(parte(2), c("=", "~", "!", "@")) - 1,
+    as.numeric(parte(3)), as.numeric(parte(4))
+  )
+  json
+}
+
 # Extrae la base, el README y el diccionario desde el HTML.
 leer_html <- function(ruta) {
   lineas <- readLines(ruta, encoding = "UTF-8", warn = FALSE)
-  linea <- grep("event:cut}=", lineas, fixed = TRUE, value = TRUE)
+  # El JSON sigue a la declaración de variables o, desde el 30-12-2026, viene en un bloque propio.
+  inicio <- "^.*?(event:cut\\}=(?=\\{)|<script[^>]* id=\"datos-json\"[^>]*>)"
+  linea <- grep(inicio, lineas, perl = TRUE, value = TRUE)
   if (length(linea) != 1) {
     stop("No se encontraron los datos en ", ruta, ". La página pudo cambiar de formato.")
   }
-  json <- sub(";\\s*$", "", sub("^.*?event:cut\\}=", "", linea, perl = TRUE))
-  json <- jsonlite::fromJSON(json)
+  json <- sub("(;|</script>)\\s*$", "", sub(inicio, "", linea, perl = TRUE))
+  json <- decodificar(jsonlite::fromJSON(json))
 
   readme <- setNames(as.data.table(json$readme), c("titulo", "fuente", "texto"))
   diccionario <- setNames(
     as.data.table(json$dic),
     c("variable", "descripcion", "tipo", "valores")
   )
-  if (!identical(diccionario$variable, columnas)) {
-    stop("El diccionario ya no describe las 18 columnas conocidas.")
+  if (!identical(union(diccionario$variable, "fuente"), columnas)) {
+    stop("El diccionario ya no describe las columnas conocidas.")
   }
 
-  muestras <- setNames(as.data.table(json$M), columnas[1:7])
+  muestras <- setNames(as.data.table(json$M), c(columnas[1:7], "fuente")[seq_len(ncol(json$M))])
   series <- setNames(
     as.data.table(json$S),
     c("parametro", "fraccion", "unidad", "tipo_agua", "norma", "norma_min", "norma_max")
@@ -45,7 +80,7 @@ leer_html <- function(ruta) {
   datos[, periodo := fifelse(
     fecha_muestra < json$event, "Antes del evento", "Desde el evento"
   )]
-  setcolorder(datos, columnas)
+  datos <- datos[, diccionario$variable, with = FALSE]
 
   validar(datos, readme)
   list(
@@ -53,7 +88,8 @@ leer_html <- function(ruta) {
     actualizacion = as.Date(
       readme[titulo == "Última actualización", texto], "%d-%m-%Y"
     ),
-    origen = json$file,
+    # La página dejó de informar el Excel de origen el 30-12-2026.
+    origen = if (is.null(json$file)) NA_character_ else json$file,
     readme = readme,
     diccionario = diccionario
   )
@@ -80,12 +116,16 @@ validar <- function(datos, readme) {
     }
   }
   comparar(readme[titulo == "Contenido", texto], datos)
-  for (i in c("SEREMI", "DGA")) {
-    comparar(readme[titulo == "Cobertura" & fuente == i, texto], datos[institucion == i])
+  cobertura <- readme[titulo == "Cobertura"]
+  if (!setequal(cobertura$fuente, datos$institucion)) {
+    stop("Las instituciones de los datos no son las que declara el README.")
+  }
+  for (i in cobertura$fuente) {
+    comparar(cobertura[fuente == i, texto], datos[institucion == i])
   }
 }
 
-# Devuelve la tabla de 18 columnas desde un HTML, el CSV oficial o una etiqueta de Git.
+# Devuelve la tabla de resultados desde un HTML, el CSV oficial o una etiqueta de Git.
 leer_version <- function(version) {
   if (!file.exists(version)) {
     html <- tempfile(fileext = ".html")
@@ -97,9 +137,10 @@ leer_version <- function(version) {
     version <- html
   }
   if (!grepl("\\.csv$", version)) return(leer_html(version)$datos)
+  presentes <- names(fread(version, sep = ";", nrows = 0))
   fread(
     version, sep = ";", dec = ",", na.strings = "", encoding = "UTF-8",
-    colClasses = list(character = setdiff(columnas, numericas), numeric = numericas)
+    colClasses = list(character = setdiff(presentes, numericas), numeric = numericas)
   )
 }
 
@@ -156,16 +197,18 @@ guardar_version <- function(ruta = "datos/pagina.html", registro = "datos/versio
   invisible(etiqueta)
 }
 
-# Escribe los números con hasta 15 cifras y sin notación científica.
+# Escribe los números con hasta 15 cifras, sin notación científica ni el relleno de formatC().
 como_texto <- function(x) {
   if (!is.numeric(x)) return(x)
-  fifelse(is.na(x), NA_character_, formatC(x, digits = 15, format = "fg"))
+  fifelse(is.na(x), NA_character_, trimws(formatC(x, digits = 15, format = "fg")))
 }
 
 # Una fila por cada campo que cambió en los resultados presentes en ambas tablas.
+# Una columna que está en una sola de ellas no cuenta como cambio.
 campos_modificados <- function(anterior, nueva) {
   ambas <- merge(anterior, nueva, by = llave, suffixes = c("_antes", "_ahora"))
-  rbindlist(lapply(setdiff(columnas, llave), function(campo) {
+  campos <- setdiff(intersect(names(anterior), names(nueva)), llave)
+  rbindlist(lapply(campos, function(campo) {
     antes <- ambas[[paste0(campo, "_antes")]]
     ahora <- ambas[[paste0(campo, "_ahora")]]
     # fread() redondea los números del CSV oficial con más de 15 cifras, de ahí la tolerancia.

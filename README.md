@@ -1,6 +1,6 @@
 # Versiones de la base de calidad del agua de DEIS
 
-Registro de las versiones publicadas por DEIS en su página de [vigilancia de la calidad del agua](https://repositoriodeis.minsal.cl/Publicaciones/vigilancia_calidad_de_aguas.html), con mediciones de las SEREMI de Salud y la DGA en las regiones Metropolitana y de Valparaíso.
+Registro de las versiones publicadas por DEIS en su página de [vigilancia de la calidad del agua](https://repositoriodeis.minsal.cl/Publicaciones/vigilancia_calidad_de_aguas.html), con mediciones de las SEREMI de Salud, la DGA y la SISS en las regiones Metropolitana y de Valparaíso.
 
 El CSV que ofrece esa página carece de fecha y versión, y las publicaciones anteriores se pierden al actualizarla. Este repositorio conserva cada versión, la identifica y permite saber qué cambió entre una y otra.
 
@@ -86,7 +86,7 @@ La huella es necesaria porque DEIS puede corregir los datos sin modificar la fec
 
 ### Registro de versiones
 
-`datos/versiones.csv` tiene una fila por versión, con su nombre, fecha, huella, SHA-256 del HTML, Excel de origen y cantidad de resultados, muestras y puntos.
+`datos/versiones.csv` tiene una fila por versión, con su nombre, fecha, huella, SHA-256 del HTML, Excel de origen y cantidad de resultados, muestras y puntos. El Excel de origen queda vacío desde el 30-12-2026, porque la página dejó de informarlo.
 
 ### Registro de cambios
 
@@ -101,6 +101,12 @@ La huella es necesaria porque DEIS puede corregir los datos sin modificar la fec
 - Un resultado agregado o retirado ocupa una fila. Si está bajo o sobre el límite, se escribe con `<` o `>`.
 - Un resultado modificado ocupa una fila por cada campo que cambió.
 - Una actualización con más de 100.000 cambios se resume en una fila de tipo `masivo`. El detalle se obtiene con `comparar_versiones()`.
+
+### Formatos de la página
+
+DEIS cambió la estructura de la página el 30-12-2026: los resultados vienen comprimidos, se incorporaron las mediciones de la SISS y se agregó la columna `fuente`, que distingue a la empresa sanitaria. Las funciones leen ambos formatos.
+
+Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al compararlas con una posterior se consideran las columnas comunes, de modo que la aparición de `fuente` no se registra como un cambio en cada resultado.
 
 ### Límites
 
@@ -167,7 +173,7 @@ calcular_huella(leer_version("Vigilancia_calidad_agua_base_completa.csv"))
 - Si `estado` es «bajo el límite», `valor` está vacío y el límite de cuantificación aparece en `limite`. Un valor vacío no equivale a cero.
 - Las fracciones total y disuelta se analizan por separado.
 - Los resultados sin `unidad` no se deben comparar con otros, según indica DEIS.
-- La NCh 1333 rige para agua de riego y el DS 735 para agua potable.
+- La NCh 1333 rige para agua de riego y el DS 735 y la NCh 409 para agua potable.
 
 ## Fuente y condiciones de uso
 
