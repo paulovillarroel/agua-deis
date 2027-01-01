@@ -37,26 +37,40 @@ test_that("el HTML equivale al CSV oficial en ambos formatos", {
   }
 })
 
-# Copia muestra_siss.html con el nombre de la SEREMI que usa la página desde el 31-12-2026.
-renombrar_seremi <- function() {
+# Copia muestra_siss.html con otros nombres para dos instituciones y, como hace la página desde
+# el 31-12-2026, con la función que recupera los originales al escribir el CSV.
+renombrar_instituciones <- function() {
   html <- readLines("muestra_siss.html", encoding = "UTF-8")
+  html <- gsub('"SEREMI"', '"Nombre A"', html, fixed = TRUE)
+  html <- gsub('"DGA"', '"Nombre B"', html, fixed = TRUE)
   ruta <- tempfile(fileext = ".html")
-  writeLines(gsub('"SEREMI"', '"SEREMI de Salud"', html, fixed = TRUE), ruta, useBytes = TRUE)
+  nombres <- "const nomCsv=f=>f==='Nombre A'?'SEREMI':f==='Nombre B'?'DGA':f;"
+  writeLines(c(html, nombres), ruta, useBytes = TRUE)
   ruta
 }
 
-test_that("la SEREMI conserva el rótulo del CSV oficial", {
-  ruta <- renombrar_seremi()
-  expect_setequal(leer_html(ruta)$readme[titulo == "Cobertura", fuente],
-                  c("SEREMI de Salud", "DGA", "SISS"))
+test_that("las instituciones se leen con el nombre del CSV oficial", {
+  ruta <- renombrar_instituciones()
+  expect_setequal(
+    leer_html(ruta)$readme[titulo == "Cobertura", fuente], c("Nombre A", "Nombre B", "SISS")
+  )
   expect_equal(calcular_huella(leer_version(ruta)), "e808361d")
 })
 
-test_that("una institución que el diccionario no describe detiene la lectura", {
+test_that("los cambios de nombre o de redacción no detienen la lectura", {
   html <- readLines("muestra_siss.html", encoding = "UTF-8")
   ruta <- tempfile(fileext = ".html")
-  writeLines(gsub('"DGA"', '"Otra"', html, fixed = TRUE), ruta, useBytes = TRUE)
-  expect_error(leer_html(ruta), "el diccionario no describe")
+  cambios <- list(
+    c('"DGA"', '"Otra"', "no describe estos valores de institucion: Otra"),
+    c('"Cobertura","SISS"', '"Cobertura","Otra"', "Las instituciones de los datos"),
+    c("243 resultados de", "243 mediciones de", "No se encontraron los totales")
+  )
+  for (i in cambios) {
+    writeLines(gsub(i[1], i[2], html, fixed = TRUE), ruta, useBytes = TRUE)
+    avisos <- capture_warnings(datos <- leer_html(ruta)$datos)
+    expect_match(avisos, i[3], all = FALSE)
+    expect_equal(nrow(datos), nrow(leer_version("muestra_siss.html")))
+  }
 })
 
 test_that("el catálogo cuenta los resultados de cada valor", {
@@ -65,6 +79,7 @@ test_that("el catálogo cuenta los resultados de cada valor", {
   catalogo <- fread(destino, na.strings = "")
   datos <- leer_version("muestra_siss.html")
   expect_true(all(catalogo[, sum(resultados), by = columna]$V1 == nrow(datos)))
+  expect_setequal(catalogo$columna, setdiff(names(datos), numericas))
   expect_equal(
     catalogo[columna == "institucion" & valor == "SISS", resultados],
     datos[institucion == "SISS", .N]
@@ -84,7 +99,7 @@ test_that("el lector en Python entrega la misma tabla que el de R", {
     "leer_version(sys.argv[1]).to_csv(sys.argv[2], sep=';', decimal=',', index=False)",
     sep = "; "
   )
-  for (html in c("muestra.html", "muestra_siss.html", renombrar_seremi())) {
+  for (html in c("muestra.html", "muestra_siss.html", renombrar_instituciones())) {
     csv <- tempfile(fileext = ".csv")
     expect_equal(ejecutar(codigo, html, csv), 0)
     expect_equal(calcular_huella(leer_version(csv)), calcular_huella(leer_version(html)))
@@ -270,6 +285,9 @@ test_that("un HTML sin datos o con totales distintos detiene la lectura", {
   writeLines(sub("215 resultados", "216 resultados", html), ruta, useBytes = TRUE)
   expect_error(leer_html(ruta), "El README declara 216")
 
+  writeLines(sub("Última actualización", "Otro título", html), ruta, useBytes = TRUE)
+  expect_error(leer_html(ruta), "fecha de actualización")
+
   writeLines(sub('["punto_id",', '["punto",', html, fixed = TRUE), ruta, useBytes = TRUE)
   expect_error(leer_html(ruta), "diccionario")
 })
@@ -280,8 +298,4 @@ test_that("un HTML comprimido con contenido desconocido detiene la lectura", {
 
   writeLines(sub('"R":"|0=', '"R":"|0?', html, fixed = TRUE), ruta, useBytes = TRUE)
   expect_error(leer_html(ruta), "codificación desconocida")
-
-  html <- sub('"Cobertura","SISS"', '"Cobertura","Otra"', html, fixed = TRUE)
-  writeLines(html, ruta, useBytes = TRUE)
-  expect_error(leer_html(ruta), "instituciones")
 })

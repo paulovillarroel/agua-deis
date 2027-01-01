@@ -4,6 +4,8 @@ institucion,Ministerio de Agricultura,3173
 institucion,SEREMI,1317
 institucion,SEREMI RM - INTA,104
 institucion,SISS,4185
+muestra_id,(16884 valores distintos),262840
+punto_id,(790 valores distintos),262840
 region,Metropolitana,154550
 region,Valparaíso,108290
 comuna,,8767
@@ -69,6 +71,8 @@ comuna,Valparaíso,129
 comuna,Vitacura,1053
 comuna,Viña del Mar,772
 comuna,Zapallar,1380
+punto,(785 valores distintos),262840
+fecha_muestra,(4765 valores distintos),262840
 tipo_agua,Agua de mar,9
 tipo_agua,Agua potable,4738
 tipo_agua,No especificada,24479
