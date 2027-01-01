@@ -37,6 +37,40 @@ test_that("el HTML equivale al CSV oficial en ambos formatos", {
   }
 })
 
+# Copia muestra_siss.html con el nombre de la SEREMI que usa la página desde el 31-12-2026.
+renombrar_seremi <- function() {
+  html <- readLines("muestra_siss.html", encoding = "UTF-8")
+  ruta <- tempfile(fileext = ".html")
+  writeLines(gsub('"SEREMI"', '"SEREMI de Salud"', html, fixed = TRUE), ruta, useBytes = TRUE)
+  ruta
+}
+
+test_that("la SEREMI conserva el rótulo del CSV oficial", {
+  ruta <- renombrar_seremi()
+  expect_setequal(leer_html(ruta)$readme[titulo == "Cobertura", fuente],
+                  c("SEREMI de Salud", "DGA", "SISS"))
+  expect_equal(calcular_huella(leer_version(ruta)), "e808361d")
+})
+
+test_that("una institución que el diccionario no describe detiene la lectura", {
+  html <- readLines("muestra_siss.html", encoding = "UTF-8")
+  ruta <- tempfile(fileext = ".html")
+  writeLines(gsub('"DGA"', '"Otra"', html, fixed = TRUE), ruta, useBytes = TRUE)
+  expect_error(leer_html(ruta), "el diccionario no describe")
+})
+
+test_that("el catálogo cuenta los resultados de cada valor", {
+  destino <- tempfile(fileext = ".csv")
+  guardar_catalogo("muestra_siss.html", destino)
+  catalogo <- fread(destino, na.strings = "")
+  datos <- leer_version("muestra_siss.html")
+  expect_true(all(catalogo[, sum(resultados), by = columna]$V1 == nrow(datos)))
+  expect_equal(
+    catalogo[columna == "institucion" & valor == "SISS", resultados],
+    datos[institucion == "SISS", .N]
+  )
+})
+
 # Se omite si el Python de la variable de entorno PYTHON, o python3, no tiene pandas.
 test_that("el lector en Python entrega la misma tabla que el de R", {
   python <- Sys.getenv("PYTHON", "python3")
@@ -50,7 +84,7 @@ test_that("el lector en Python entrega la misma tabla que el de R", {
     "leer_version(sys.argv[1]).to_csv(sys.argv[2], sep=';', decimal=',', index=False)",
     sep = "; "
   )
-  for (html in c("muestra.html", "muestra_siss.html")) {
+  for (html in c("muestra.html", "muestra_siss.html", renombrar_seremi())) {
     csv <- tempfile(fileext = ".csv")
     expect_equal(ejecutar(codigo, html, csv), 0)
     expect_equal(calcular_huella(leer_version(csv)), calcular_huella(leer_version(html)))

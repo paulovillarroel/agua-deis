@@ -1,7 +1,14 @@
-"""Lectura en Python de las versiones de la base de calidad del agua que publica DEIS."""
+# /// script
+# dependencies = ["pandas"]
+# ///
+"""Lectura en Python de las versiones de la base de calidad del agua que publica DEIS.
+
+Uso directo, para guardar una versión en CSV: uv run agua_deis.py VERSION ARCHIVO.csv
+"""
 
 import json
 import re
+import sys
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -74,5 +81,13 @@ def leer_version(version):
         {True: "Antes del evento", False: "Desde el evento"}
     )
     datos[NUMERICAS] = datos[NUMERICAS].astype(float)
+    # La página dice «SEREMI de Salud» desde el 31-12-2026, pero su CSV conserva «SEREMI».
+    rotulos = datos.columns.intersection(["institucion", "fuente"])
+    datos[rotulos] = datos[rotulos].replace("SEREMI de Salud", "SEREMI")
     # El diccionario de la página define las columnas y su orden.
     return datos[[variable for variable, *_ in d["dic"]]]
+
+
+if __name__ == "__main__":
+    version, archivo = sys.argv[1:]
+    leer_version(version).to_csv(archivo, index=False)

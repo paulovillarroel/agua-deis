@@ -1,0 +1,185 @@
+columna,valor,resultados
+institucion,DGA,254061
+institucion,Ministerio de Agricultura,3173
+institucion,SEREMI,1317
+institucion,SEREMI RM - INTA,104
+institucion,SISS,4185
+region,Metropolitana,154550
+region,Valparaíso,108290
+comuna,,8767
+comuna,Algarrobo,278
+comuna,Buin,5738
+comuna,Cabildo,9906
+comuna,Calle Larga,3556
+comuna,Cartagena,448
+comuna,Casablanca,676
+comuna,Catemu,3758
+comuna,Colina,7057
+comuna,Curacaví,2170
+comuna,El Monte,5766
+comuna,El Quisco,351
+comuna,El Tabo,161
+comuna,Hijuelas,5420
+comuna,Isla de Maipo,5746
+comuna,La Cruz,140
+comuna,La Ligua,4061
+comuna,La Pintana,1994
+comuna,La Reina,10
+comuna,Lampa,4473
+comuna,Las Condes,5731
+comuna,Limache,11346
+comuna,Llay-Llay,3778
+comuna,Lo Barnechea,21381
+comuna,Lo Espejo,2160
+comuna,Los Andes,18737
+comuna,Maipú,9068
+comuna,María Pinto,1422
+comuna,Melipilla,9383
+comuna,Nogales,5149
+comuna,Olmué,86
+comuna,Padre Hurtado,137
+comuna,Paine,14172
+comuna,Panquehue,493
+comuna,Papudo,258
+comuna,Petorca,9379
+comuna,Peñaflor,2215
+comuna,Pirque,6700
+comuna,Providencia,2849
+comuna,Puchuncaví,268
+comuna,Pudahuel,7450
+comuna,Putaendo,4572
+comuna,Quilicura,3474
+comuna,Quillota,1233
+comuna,Quilpué,397
+comuna,Quintero,311
+comuna,Renca,569
+comuna,Rinconada,1777
+comuna,San Antonio,1187
+comuna,San Bernardo,440
+comuna,San Esteban,4302
+comuna,San Felipe,7549
+comuna,San José de Maipo,23275
+comuna,San Pedro,633
+comuna,Santa María,291
+comuna,Santiago,2022
+comuna,Santo Domingo,1569
+comuna,Talagante,2565
+comuna,Tiltil,702
+comuna,Valparaíso,129
+comuna,Vitacura,1053
+comuna,Viña del Mar,772
+comuna,Zapallar,1380
+tipo_agua,Agua de mar,9
+tipo_agua,Agua potable,4738
+tipo_agua,No especificada,24479
+tipo_agua,Subterránea,36888
+tipo_agua,Superficial / riego,196726
+parametro,Alcalinidad total,99
+parametro,Aluminio,5062
+parametro,Amoniaco,20
+parametro,Arsénico,8175
+parametro,Bicarbonato,6538
+parametro,Boro,4875
+parametro,Cadmio,6086
+parametro,Calcio,10167
+parametro,Carbonato,5889
+parametro,Cianuro,105
+parametro,Cloro residual,1361
+parametro,Clorofila a,258
+parametro,Cloruro,11151
+parametro,Cobalto,5090
+parametro,Cobre,9335
+parametro,Coliformes fecales,46
+parametro,Coliformes fecales (código DGA 7080),36
+parametro,Color verdadero,91
+parametro,Conductividad,14832
+parametro,Cromo,173
+parametro,Cromo hexavalente,3012
+parametro,Cromo hexavalente (código DGA 8151),3089
+parametro,Cromo hexavalente (código DGA 8153),239
+parametro,Demanda bioquímica de oxígeno (5 días),1383
+parametro,Demanda química de oxígeno,4328
+parametro,Fluoruro,332
+parametro,Fosfato,4
+parametro,Fosfato (código DGA 6220),12
+parametro,Fosfato (código DGA 6221),190
+parametro,Fósforo como fosfato (P-PO4),56
+parametro,Fósforo total,532
+parametro,Fósforo total (código DGA 6310),6409
+parametro,Hierro,9246
+parametro,Humedad relativa,1
+parametro,Litio,42
+parametro,Magnesio,10332
+parametro,Manganeso,7125
+parametro,Mercurio,5891
+parametro,Molibdeno,4878
+parametro,Nitrato,73
+parametro,Nitrato (código DGA 6240),6486
+parametro,Nitrato (código DGA 6241),511
+parametro,Nitrito,623
+parametro,Nitrógeno Kjeldahl,55
+parametro,Nitrógeno amoniacal (código DGA 6280),238
+parametro,Nitrógeno amoniacal (código DGA 6282),824
+parametro,Nitrógeno como amonio (N-NH4),296
+parametro,Nitrógeno como nitrato (N-NO3),60
+parametro,Nitrógeno como nitrito (N-NO2),349
+parametro,Nitrógeno como nitrito y nitrato (N-NO2+NO3),533
+parametro,Nitrógeno orgánico,2
+parametro,Nitrógeno total,132
+parametro,Níquel,7111
+parametro,Oxígeno disuelto,6807
+parametro,Oxígeno disuelto (código DGA 6001),177
+parametro,Plata,4937
+parametro,Plomo,8042
+parametro,Potasio,9595
+parametro,Razón de adsorción de sodio (RAS),4393
+parametro,Razón nitrato+nitrito,20
+parametro,Saturación de oxígeno,2673
+parametro,Selenio,5043
+parametro,Sodio,9689
+parametro,Sulfato,11071
+parametro,Sílice,477
+parametro,Sólidos disueltos totales,17
+parametro,Sólidos suspendidos totales,38
+parametro,Sólidos suspendidos totales (código DGA 5100),41
+parametro,Temperatura,10452
+parametro,Transparencia,7
+parametro,Turbiedad,2120
+parametro,Zinc,8469
+parametro,pH,14977
+parametro,pH (terreno),12
+fraccion,disuelta,44067
+fraccion,no aplica,122012
+fraccion,no especificada,562
+fraccion,total,96199
+estado,bajo el límite,68098
+estado,cuantificado,194645
+estado,sobre el límite,97
+unidad,,61100
+unidad,%,2673
+unidad,NMP/100 mL,46
+unidad,NTU,2120
+unidad,Pt-Co,91
+unidad,mg/L,155794
+unidad,mg/L CaCO3,43
+unidad,ppm,42
+unidad,razón,20
+unidad,unidad de pH,14989
+unidad,°C,10452
+unidad,µS/cm,14832
+unidad,µg/L,638
+norma,,158963
+norma,DS 735,577
+norma,NCh 1333,99490
+norma,NCh 409,3810
+periodo,Antes del evento,253046
+periodo,Desde el evento,9794
+fuente,DGA,254061
+fuente,Ministerio de Agricultura - ANAM,1692
+fuente,Ministerio de Agricultura - CEAelab,1481
+fuente,SEREMI,1317
+fuente,SEREMI RM - INTA,104
+fuente,SISS,120
+fuente,SISS - Aguas Andinas,2853
+fuente,SISS - Coopagua,111
+fuente,SISS - ESVAL,1101
