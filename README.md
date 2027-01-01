@@ -182,6 +182,8 @@ Lee https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/AGENTS.md y
 
 Si el agente no puede abrir enlaces, se pega el contenido completo de `AGENTS.md` antes de la pregunta y se adjuntan [`datos/notas.csv`](datos/notas.csv) y [`datos/catalogo.csv`](datos/catalogo.csv). Los resultados son mejores cuando el agente puede ejecutar código.
 
+DEIS reúne mediciones de otras instituciones y no cubre todo lo que existe. [`FUENTES.md`](FUENTES.md) enlaza otras fuentes públicas, para preguntas que la base no alcanza a responder.
+
 Las respuestas de un agente pueden contener errores. Conviene revisar el código y los filtros que declare antes de usar sus resultados.
 
 ## Funcionamiento del versionado
@@ -320,6 +322,7 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 | `datos/notas.csv` | Notas y diccionario vigentes |
 | `datos/catalogo.csv` | Valores de las columnas de texto en la última versión, con su cantidad de resultados |
 | `AGENTS.md` | Instrucciones para agentes de IA |
+| `FUENTES.md` | Otras fuentes públicas relacionadas y criterios para usarlas |
 | `R/agua_deis.R` | Funciones de lectura, registro y comparación |
 | `python/agua_deis.py` | Función de lectura en Python |
 | `scripts/actualizar.sh` | Descarga y registro |
