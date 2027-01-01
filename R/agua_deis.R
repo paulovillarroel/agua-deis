@@ -84,6 +84,16 @@ leer_html <- function(ruta) {
   datos <- datos[, diccionario$variable, with = FALSE]
 
   validar(datos, readme)
+  # La página dice «SEREMI de Salud» desde el 31-12-2026, pero su CSV conserva «SEREMI».
+  rotulos <- intersect(c("institucion", "fuente"), names(datos))
+  datos[, (rotulos) := lapply(.SD, sub, pattern = "^SEREMI de Salud$", replacement = "SEREMI"),
+        .SDcols = rotulos]
+  for (i in rotulos) {
+    descritos <- strsplit(diccionario[variable == i, valores], " | ", fixed = TRUE)[[1]]
+    if (!all(datos[[i]] %in% descritos)) {
+      stop("La columna ", i, " tiene valores que el diccionario no describe.")
+    }
+  }
   list(
     datos = datos[],
     actualizacion = as.Date(
@@ -337,6 +347,18 @@ guardar_notas <- function(ruta = "datos/pagina.html", registro = "datos/versione
   fwrite(nueva, archivo_notas)
   message("Notas y diccionario: ", nrow(cambios), " filas en cambios_notas.csv.")
   invisible(cambios)
+}
+
+# Escribe los valores de las columnas categóricas, con la cantidad de resultados de cada uno.
+guardar_catalogo <- function(ruta = "datos/pagina.html", destino = "datos/catalogo.csv") {
+  datos <- leer_html(ruta)$datos
+  categorias <- setdiff(
+    names(datos), c("muestra_id", "punto_id", "punto", "fecha_muestra", numericas)
+  )
+  catalogo <- rbindlist(lapply(categorias, function(i) {
+    datos[, .(columna = i, resultados = .N), keyby = .(valor = get(i))]
+  }))
+  fwrite(setcolorder(catalogo, "columna"), destino)
 }
 
 # Compara dos tablas o dos versiones en cualquiera de los formatos de leer_version().
