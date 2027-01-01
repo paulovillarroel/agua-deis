@@ -180,7 +180,7 @@ Lee https://raw.githubusercontent.com/paulovillarroel/agua-deis/main/AGENTS.md y
 [ESCRIBE AQUÍ TU PREGUNTA]
 ```
 
-Si el agente no puede abrir enlaces, se pega el contenido completo de `AGENTS.md` antes de la pregunta. Los resultados son mejores cuando el agente puede ejecutar código.
+Si el agente no puede abrir enlaces, se pega el contenido completo de `AGENTS.md` antes de la pregunta y se adjuntan [`datos/notas.csv`](datos/notas.csv) y [`datos/catalogo.csv`](datos/catalogo.csv). Los resultados son mejores cuando el agente puede ejecutar código.
 
 Las respuestas de un agente pueden contener errores. Conviene revisar el código y los filtros que declare antes de usar sus resultados.
 
@@ -296,7 +296,9 @@ Las notas pueden cambiar aunque los datos sean los mismos. En ese caso el cambio
 
 DEIS cambió la estructura de la página el 30-12-2026: los resultados vienen comprimidos, se incorporaron las mediciones de la SISS y se agregó la columna `fuente`, que distingue a la empresa sanitaria. Las funciones leen ambos formatos.
 
-Desde el 31-12-2026 la página muestra «SEREMI de Salud», pero el CSV que entrega conserva el rótulo «SEREMI». Las funciones usan el rótulo del CSV.
+La página puede mostrar una institución con un nombre distinto del que escribe en su CSV. Las funciones leen esas equivalencias en la propia página y usan el nombre del CSV.
+
+Las instituciones, los parámetros, las normas y los demás valores se toman de cada página, de modo que DEIS puede agregarlos o renombrarlos sin que haya que ajustar las funciones. Si cambia el nombre de una institución o la redacción de una nota, la lectura en R continúa y deja un aviso. Se detiene si los totales no coinciden, si hay resultados repetidos o si cambian las columnas o la codificación, porque en esos casos los datos podrían quedar mal leídos.
 
 Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al compararlas con una posterior se consideran las columnas comunes, de modo que la aparición de `fuente` no se registra como un cambio en cada resultado.
 
@@ -304,6 +306,7 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 
 - Si DEIS publica dos cambios entre una revisión y la siguiente, solo se registra el último.
 - El registro comienza el 29-12-2026. Las publicaciones anteriores no están disponibles.
+- El registro cubre la base de agua. Si la página incluye otras bases, quedan guardadas en el HTML de cada revisión, sin una tabla propia.
 - Los cambios se detectan por `muestra_id`. Si DEIS renumerara las muestras, aparecerían como modificadas sin haber cambiado. `comparar_versiones()` advierte cuando hay muestras que cambiaron de punto o fecha.
 
 ## Contenido
@@ -315,7 +318,7 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 | `datos/cambios.csv` | Registro de cambios en los resultados |
 | `datos/cambios_notas.csv` | Registro de cambios en las notas y el diccionario |
 | `datos/notas.csv` | Notas y diccionario vigentes |
-| `datos/catalogo.csv` | Valores de las columnas categóricas en la última versión, con su cantidad de resultados |
+| `datos/catalogo.csv` | Valores de las columnas de texto en la última versión, con su cantidad de resultados |
 | `AGENTS.md` | Instrucciones para agentes de IA |
 | `R/agua_deis.R` | Funciones de lectura, registro y comparación |
 | `python/agua_deis.py` | Función de lectura en Python |
@@ -324,10 +327,10 @@ Las versiones anteriores a esa fecha conservan sus 18 columnas y su huella. Al c
 ## Consideraciones para el análisis
 
 - La llave de cada resultado es `muestra_id`, `parametro` y `fraccion`.
-- Si `estado` es «bajo el límite», `valor` está vacío y el límite de cuantificación aparece en `limite`. Un valor vacío no equivale a cero.
+- Si un resultado quedó bajo el límite de cuantificación, `valor` está vacío y ese límite aparece en `limite`. Un valor vacío no equivale a cero.
 - Las fracciones total y disuelta se analizan por separado.
 - Los resultados sin `unidad` no se deben comparar con otros, según indica DEIS.
-- La NCh 1333 rige para agua de riego y el DS 735 y la NCh 409 para agua potable.
+- Las normas de referencia dependen del tipo de agua y no siempre son comparables entre sí. Las notas de DEIS indican a cuál corresponde cada una.
 
 ## Fuente y condiciones de uso
 

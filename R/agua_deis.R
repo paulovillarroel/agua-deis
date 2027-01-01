@@ -84,21 +84,27 @@ leer_html <- function(ruta) {
   datos <- datos[, diccionario$variable, with = FALSE]
 
   validar(datos, readme)
-  # La página dice «SEREMI de Salud» desde el 31-12-2026, pero su CSV conserva «SEREMI».
-  rotulos <- intersect(c("institucion", "fuente"), names(datos))
-  datos[, (rotulos) := lapply(.SD, sub, pattern = "^SEREMI de Salud$", replacement = "SEREMI"),
-        .SDcols = rotulos]
-  for (i in rotulos) {
-    descritos <- strsplit(diccionario[variable == i, valores], " | ", fixed = TRUE)[[1]]
-    if (!all(datos[[i]] %in% descritos)) {
-      stop("La columna ", i, " tiene valores que el diccionario no describe.")
+  # La página puede escribir en su CSV un nombre distinto del que muestra. Su función nomCsv()
+  # define esas equivalencias, con la forma f==='nombre en la página'?'nombre en el CSV'.
+  nombres <- regmatches(lineas, regexpr("nomCsv=f=>[^;]*", lineas))
+  nombres <- regmatches(nombres, gregexpr("f==='[^']+'\\?'[^']+'", nombres))
+  for (i in intersect(c("institucion", "fuente"), names(datos))) {
+    for (par in strsplit(as.character(unlist(nombres)), "'")) {
+      datos[get(i) == par[2], (i) := par[4]]
     }
+    descritos <- strsplit(diccionario[variable == i, valores], " | ", fixed = TRUE)[[1]]
+    otros <- setdiff(datos[[i]], descritos)
+    if (length(otros)) {
+      warning("El diccionario no describe estos valores de ", i, ": ", toString(otros))
+    }
+  }
+  actualizacion <- as.Date(readme[titulo == "Última actualización", texto], "%d-%m-%Y")
+  if (length(actualizacion) != 1 || is.na(actualizacion)) {
+    stop("La página no informa su fecha de actualización.")
   }
   list(
     datos = datos[],
-    actualizacion = as.Date(
-      readme[titulo == "Última actualización", texto], "%d-%m-%Y"
-    ),
+    actualizacion = actualizacion,
     # La página dejó de informar el Excel de origen el 30-12-2026.
     origen = if (is.null(json$file)) NA_character_ else json$file,
     readme = readme,
@@ -117,6 +123,10 @@ validar <- function(datos, readme) {
   patron <- "([0-9.]+) resultados (?:de|en) ([0-9.]+) muestras en ([0-9.]+) puntos"
   comparar <- function(texto, d) {
     declarado <- regmatches(texto, regexec(patron, texto, perl = TRUE))[[1]][-1]
+    if (!length(declarado)) {
+      warning("No se encontraron los totales en la nota: ", texto)
+      return()
+    }
     declarado <- as.integer(gsub(".", "", declarado, fixed = TRUE))
     leido <- c(nrow(d), uniqueN(d$muestra_id), uniqueN(d$punto_id))
     if (!identical(declarado, leido)) {
@@ -129,9 +139,9 @@ validar <- function(datos, readme) {
   comparar(readme[titulo == "Contenido", texto], datos)
   cobertura <- readme[titulo == "Cobertura"]
   if (!setequal(cobertura$fuente, datos$institucion)) {
-    stop("Las instituciones de los datos no son las que declara el README.")
+    warning("Las instituciones de los datos no son las que declara el README.")
   }
-  for (i in cobertura$fuente) {
+  for (i in intersect(cobertura$fuente, datos$institucion)) {
     comparar(cobertura[fuente == i, texto], datos[institucion == i])
   }
 }
@@ -349,13 +359,17 @@ guardar_notas <- function(ruta = "datos/pagina.html", registro = "datos/versione
   invisible(cambios)
 }
 
-# Escribe los valores de las columnas categóricas, con la cantidad de resultados de cada uno.
+# Escribe los valores de las columnas de texto, con la cantidad de resultados de cada uno. Si una
+# columna tiene más de 200 valores, escribe solo cuántos son.
 guardar_catalogo <- function(ruta = "datos/pagina.html", destino = "datos/catalogo.csv") {
   datos <- leer_html(ruta)$datos
-  categorias <- setdiff(
-    names(datos), c("muestra_id", "punto_id", "punto", "fecha_muestra", numericas)
-  )
-  catalogo <- rbindlist(lapply(categorias, function(i) {
+  catalogo <- rbindlist(lapply(setdiff(names(datos), numericas), function(i) {
+    cantidad <- uniqueN(datos[[i]])
+    if (cantidad > 200) {
+      return(data.table(
+        valor = paste0("(", cantidad, " valores distintos)"), columna = i, resultados = nrow(datos)
+      ))
+    }
     datos[, .(columna = i, resultados = .N), keyby = .(valor = get(i))]
   }))
   fwrite(setcolorder(catalogo, "columna"), destino)

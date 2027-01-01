@@ -81,9 +81,13 @@ def leer_version(version):
         {True: "Antes del evento", False: "Desde el evento"}
     )
     datos[NUMERICAS] = datos[NUMERICAS].astype(float)
-    # La página dice «SEREMI de Salud» desde el 31-12-2026, pero su CSV conserva «SEREMI».
-    rotulos = datos.columns.intersection(["institucion", "fuente"])
-    datos[rotulos] = datos[rotulos].replace("SEREMI de Salud", "SEREMI")
+    # La página puede escribir en su CSV un nombre distinto del que muestra. Su función nomCsv()
+    # define esas equivalencias, con la forma f==='nombre en la página'?'nombre en el CSV'.
+    definicion = re.search(r"nomCsv=f=>[^;]*", html)
+    if definicion:
+        nombres = dict(re.findall(r"f==='([^']+)'\?'([^']+)'", definicion[0]))
+        columnas = datos.columns.intersection(["institucion", "fuente"])
+        datos[columnas] = datos[columnas].replace(nombres)
     # El diccionario de la página define las columnas y su orden.
     return datos[[variable for variable, *_ in d["dic"]]]
 
