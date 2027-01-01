@@ -66,7 +66,7 @@ El diccionario, en las filas de `notas.csv` con `seccion` igual a `diccionario`,
 2. Separar las unidades y las fracciones. Los resultados sin unidad no se comparan con otros.
 3. Comparar cada resultado con `norma_min` y `norma_max` de su misma fila. Si están vacíos, no hay referencia y no se asigna una. Las notas indican a qué tipo de agua se refiere cada norma; las de tipos distintos no son comparables entre sí. Superar una referencia no demuestra por sí solo un incumplimiento legal.
 4. Buscar los lugares por nombre y, si está informada, por comuna. Mostrar las coincidencias y seguir con `punto_id`. Un mismo lugar puede tener varios `punto_id` si lo midió más de una institución.
-5. Al comparar fechas o periodos, revisar si cambiaron los puntos o la `fuente`, porque una diferencia puede venir de ahí. Si se usa el periodo anterior al evento, indicar qué años cubre. La coincidencia en el tiempo no demuestra la causa.
+5. Al comparar fechas o periodos, revisar si cambiaron los puntos o la `fuente`, porque una diferencia puede venir de ahí. Las fechas de cobertura de las notas son por institución; las de un río o un punto se comprueban en la tabla. Si se usa el periodo anterior al evento, indicar qué años cubre. La coincidencia en el tiempo no demuestra la causa.
 6. Tratar los datos como preliminares. DEIS puede corregir resultados ya publicados y retener otros.
 
 ## Contenido de la respuesta
