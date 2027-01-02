@@ -2,7 +2,11 @@
 
 Registro de las versiones publicadas por DEIS en su página de [vigilancia de la calidad del agua](https://repositoriodeis.minsal.cl/Publicaciones/vigilancia_calidad_de_aguas.html), con mediciones de varias instituciones en las regiones Metropolitana y de Valparaíso.
 
-El CSV que ofrece esa página carece de fecha y versión, y las publicaciones anteriores se pierden al actualizarla. Este repositorio conserva cada versión, la identifica y permite saber qué cambió entre una y otra.
+El CSV que ofrece esa página carece de fecha y versión, y las publicaciones anteriores se pierden al actualizarla.
+
+Las actualizaciones agregan datos y también modifican registros, referencias y notas que ya estaban publicados. La página incluye un historial que resume los cambios en los datos, pero no identifica cada resultado modificado ni muestra su valor anterior.
+
+Este repositorio conserva cada versión, la identifica y permite saber qué cambió entre una y otra.
 
 ## Origen de los datos y responsabilidad
 
