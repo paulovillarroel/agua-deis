@@ -298,4 +298,10 @@ test_that("un HTML comprimido con contenido desconocido detiene la lectura", {
 
   writeLines(sub('"R":"|0=', '"R":"|0?', html, fixed = TRUE), ruta, useBytes = TRUE)
   expect_error(leer_html(ruta), "codificación desconocida")
+
+  # Una columna nueva después del identificador, en todos los puntos o en todas las muestras.
+  for (id in c('("[A-Z]+-P[0-9]+",)', '("[A-Z]+-M[0-9]+",)')) {
+    writeLines(gsub(id, '\\1"Nueva",', html), ruta, useBytes = TRUE)
+    expect_error(leer_html(ruta), "cantidad de columnas")
+  }
 })

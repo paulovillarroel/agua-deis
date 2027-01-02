@@ -22,7 +22,7 @@ La base de DEIS es un consolidado de mediciones de otras instituciones y no cubr
 
 ## Obtención de la tabla completa
 
-La tabla está comprimida dentro de un HTML y se obtiene con el lector del repositorio. Cualquiera de estas tres formas funciona sin clonar. `VERSION` es un nombre de `versiones.csv`, o `main` para la más reciente. El lector descarga los datos desde este mismo repositorio en GitHub.
+La tabla está comprimida dentro de un HTML y se obtiene con el lector del repositorio. Cualquiera de estas tres formas funciona sin clonar. `VERSION` es un nombre de `versiones.csv`. Para la más reciente conviene el de la última fila, porque su lectura ya se comprobó. Con `main` se lee la última página descargada, que puede fallar o quedar incompleta si DEIS cambió su formato. El lector descarga los datos desde este mismo repositorio en GitHub.
 
 Con uv, en un CSV:
 
@@ -67,8 +67,9 @@ El diccionario, en las filas de `notas.csv` con `seccion` igual a `diccionario`,
 3. Separar las unidades y las fracciones. Los resultados sin unidad no se comparan con otros.
 4. Comparar cada resultado con `norma_min` y `norma_max` de su misma fila. Si están vacíos, no hay referencia y no se asigna una. Las notas indican a qué tipo de agua se refiere cada norma; las de tipos distintos no son comparables entre sí. Si un resultado está bajo el límite de cuantificación y ese `limite` es mayor que `norma_max`, no se sabe si supera la referencia. Esos casos se informan aparte, sin contarlos como superados ni como no superados. Superar una referencia no demuestra por sí solo un incumplimiento legal.
 5. Buscar los lugares por nombre y, si está informada, por comuna. Mostrar las coincidencias y seguir con `punto_id`. Un mismo lugar puede tener varios `punto_id` si lo midió más de una institución.
-6. Al comparar fechas o periodos, revisar si cambiaron los puntos o la `fuente`, porque una diferencia puede venir de ahí. Las fechas de cobertura de las notas son por institución; las de un río o un punto se comprueban en la tabla. Si se usa el periodo anterior al evento, indicar qué años cubre. La coincidencia en el tiempo no demuestra la causa.
-7. Tratar los datos como preliminares. DEIS puede corregir resultados ya publicados y retener otros.
+6. Revisar qué muestras traen el parámetro consultado, porque una muestra puede no incluirlos todos. Informar cuántas lo tienen en los puntos y periodos consultados. Si falta, no hay dato: puede que no se haya medido o que siga en revisión, y no cuenta como un resultado dentro de la referencia.
+7. Al comparar fechas o periodos, revisar si cambiaron los puntos o la `fuente`, porque una diferencia puede venir de ahí. Las fechas de cobertura de las notas son por institución; las de un río o un punto se comprueban en la tabla. Si se usa el periodo anterior al evento, indicar qué años cubre. La coincidencia en el tiempo no demuestra la causa.
+8. Tratar los datos como preliminares. DEIS puede corregir resultados ya publicados y retener otros.
 
 ## Contenido de la respuesta
 

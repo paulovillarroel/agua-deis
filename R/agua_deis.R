@@ -17,6 +17,11 @@ repositorio <- "https://raw.githubusercontent.com/paulovillarroel/agua-deis"
 decodificar <- function(json) {
   if (!is.character(json$R)) return(json)
 
+  # Las columnas de P y M se toman por posición. Una más o una menos las dejaría corridas.
+  if (!identical(c(ncol(json$P), ncol(json$M)), c(6L, 3L))) {
+    stop("Cambió la cantidad de columnas de los puntos o de las muestras.")
+  }
+
   # Cada muestra trae la posición de su punto en P, que cuenta desde 0.
   p <- json$P[as.integer(json$M[, 1]) + 1, ]
   json$M <- cbind(p[, 1], json$M[, 2], p[, 2:5], json$M[, 3], p[, 6])

@@ -44,7 +44,9 @@ source(
 datos <- leer_version("2026-12-30_bccceb82")
 ```
 
-Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). Con `leer_version("main")` se obtiene la página más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
+Los nombres de las versiones están en la primera columna de [`datos/versiones.csv`](datos/versiones.csv). La última fila es la más reciente. Para que un análisis sea reproducible conviene usar el nombre de una versión y citarlo en los resultados.
+
+Con `leer_version("main")` se lee la última página descargada, aunque todavía no esté registrada como versión. Esa lectura puede fallar si DEIS cambió el formato de la página.
 
 ### Lectura en Python
 
@@ -74,7 +76,7 @@ from agua_deis import leer_version
 datos = leer_version("2026-12-30_bccceb82")
 ```
 
-El resultado es un `DataFrame` con las mismas filas y columnas que la lectura en R. La función también acepta `"main"`, para la página más reciente, y la ruta de un HTML ya descargado. La comparación de versiones y el cálculo de la huella están disponibles solo en R.
+El resultado es un `DataFrame` con las mismas filas y columnas que la lectura en R. La función también acepta `"main"` y la ruta de un HTML ya descargado. A diferencia del lector de R, no comprueba que los totales coincidan con los que declara DEIS, por lo que conviene usarla con versiones registradas. La comparación de versiones y el cálculo de la huella están disponibles solo en R.
 
 ### Exportación a CSV
 
